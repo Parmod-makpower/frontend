@@ -23,6 +23,8 @@ export default function NewLaunchingPage() {
   const NEW_LAUNCH_IDS = [
     1959,
     1960,
+    1961,
+    1962,
     469,
     1330,
     1326,
