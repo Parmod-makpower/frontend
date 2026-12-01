@@ -21,6 +21,8 @@ export default function NewLaunchingPage() {
 
   // Product IDs - Display order will remain exactly the same
   const NEW_LAUNCH_IDS = [
+    1959,
+    1960,
     469,
     1330,
     1326,
