@@ -26,6 +26,7 @@ export default function BottomNav() {
 
   const isAdmin = user?.role === "ADMIN";
   const isCrm = user?.role === "CRM";
+  const isHr = user?.role === "HR";
   const isSs = user?.role === "SS";
   const isDs = user?.role === "DS";
   const isAsm = user?.role === "ASM";
@@ -75,6 +76,11 @@ export default function BottomNav() {
        { path: "/user-schemes", icon: <FaGift />, label: "Schemes" },
       { path: "/crm/orders", icon: <FaBox />, label: "Orders" },
       { path: "/all/orders-history", icon: <FaHistory />, label: "History" },
+    ],
+    HR: [
+       { path: "/user-schemes", icon: <FaGift />, label: "Schemes" },
+      { path: "/remarks", icon: <FaBox />, label: "Orders" },
+       { path: "/all-categories", icon: <FaBox />, label: "Category" },
     ],
     ADMIN: [
       { path: "/schemes", icon: <FaGift />, label: "Schemes" },

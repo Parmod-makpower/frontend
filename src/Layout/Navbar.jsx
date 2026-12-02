@@ -665,6 +665,8 @@ export default function Navbar({
       );
     }
 
+
+    
     /* =======================================================
        SS
     ======================================================= */
@@ -702,14 +704,24 @@ export default function Navbar({
       items.push(
         {
           label: "Dashboard",
-          path: "/remarks",
+          path: "/home",
           icon: <FaHome />,
         },
         {
           label: "Categories",
           path: "/all-categories",
           icon: <FaList />,
-        }
+        },
+         {
+          label: "Schemes",
+          path: "/user-schemes",
+          icon: <FaGift />,
+        },
+        {
+          label: "Orders",
+          path: "/remarks",
+          icon: <FaClipboardList />,
+        },
       );
     }
 
