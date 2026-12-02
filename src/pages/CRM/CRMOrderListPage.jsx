@@ -948,7 +948,7 @@ export default function CRMOrderListPage() {
 
       {/* MOBILE HEADER */}
 
-      <MobilePageHeader title="Available Schemes" />
+      <MobilePageHeader title="Available Orders" />
 
       {/* ===================================================
           TOOLBAR
