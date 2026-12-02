@@ -856,7 +856,7 @@ function ChangePasswordModal({ isOpen, user, onClose, onSave }) {
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="p-1.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700 disabled:opacity-50"
+            className="p-1.5 text-slate-900 cursor-pointer transition hover:bg-slate-200 hover:text-slate-700 disabled:opacity-50"
             aria-label="Close modal"
           >
             <X size={17} />
@@ -869,7 +869,7 @@ function ChangePasswordModal({ isOpen, user, onClose, onSave }) {
         <form onSubmit={handleSubmit} className="p-4">
 
           {user && (
-            <div className="mb-3 border border-slate-500 bg-slate-50 p-2.5">
+            <div className="mb-3 border border-slate-500 bg-slate-50 p-2.5 rounded">
               <p className="text-xs font-semibold text-slate-700">
                 {user.name || user.party_name || "User"}
               </p>
@@ -891,7 +891,7 @@ function ChangePasswordModal({ isOpen, user, onClose, onSave }) {
             autoComplete="new-password"
             disabled={saving}
             autoFocus
-            className="
+            className=" rounded
               h-10 w-full border border-slate-200
               bg-white px-3 text-sm text-slate-700
               outline-none placeholder:text-slate-400
@@ -910,7 +910,7 @@ function ChangePasswordModal({ isOpen, user, onClose, onSave }) {
               onClick={onClose}
               disabled={saving}
               className="
-                h-9 border border-slate-200
+                h-9 border border-slate-200 rounded
                 bg-white px-4 text-xs font-semibold
                 text-slate-600 hover:bg-slate-50
                 disabled:opacity-50
@@ -924,8 +924,8 @@ function ChangePasswordModal({ isOpen, user, onClose, onSave }) {
               disabled={saving || !newPassword.trim()}
               className="
                 flex h-9 items-center justify-center gap-2
-                bg-blue-600 px-4 text-xs font-semibold
-                text-white hover:bg-blue-700
+                bg-blue-600 px-4 text-xs font-semibold rounded
+                text-white hover:bg-blue-700 cursor-pointer
                 disabled:cursor-not-allowed disabled:opacity-50
               "
             >

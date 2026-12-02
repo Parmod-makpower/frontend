@@ -650,7 +650,7 @@
 //   // COMMON INPUT STYLE
 //   // =========================
 //   const inputClass =
-//     "w-full border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+//     "w-full border border-slate-400 rounded bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
 //   // =========================
 //   // HANDLE CHANGE
@@ -878,7 +878,7 @@
 
 //       <div className="mx-auto max-w-7xl pt-[70px] sm:pt-0">
 //         {/* DESKTOP PAGE HEADER */}
-//         <div className="mb-4 border border-slate-200 bg-white shadow-sm">
+//         <div className="mb-4 border border-slate-400 rounded bg-white shadow-sm">
 //           <div className="flex min-h-[58px] items-center gap-3 px-3 py-2.5 sm:px-4">
 //             {/* BACK */}
 //             <div className="hidden sm:block">
@@ -923,10 +923,10 @@
 //         {/* FORM */}
 //         <form
 //           onSubmit={handleSubmit}
-//           className="border border-slate-200 bg-white shadow-sm"
+//           className="border border-slate-400 rounded bg-white shadow-sm"
 //         >
 //           {/* FORM HEADER */}
-//           <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
+//           <div className="flex items-center justify-between border-b border-slate-400 rounded bg-slate-50 px-4 py-3">
 //             <div>
 //               <h2 className="text-sm font-bold text-slate-700">
 //                 User Details
@@ -1272,7 +1272,7 @@ const InputField = ({
       placeholder={placeholder}
       autoComplete={type === "password" ? "new-password" : "off"}
       className="
-        h-[38px] w-full border border-slate-200
+        h-[38px] w-full border border-slate-400 rounded
         bg-white px-3 text-[13px] text-slate-700
         outline-none placeholder:text-slate-400
         focus:border-blue-500 focus:ring-1
@@ -1426,7 +1426,7 @@ export default function AddNewUser() {
 
   const inputClass = `
     w-full h-[38px]
-    border border-slate-200
+    border border-slate-400 rounded
     bg-white px-3
     text-[13px] text-slate-700
     outline-none
@@ -1437,7 +1437,7 @@ export default function AddNewUser() {
   `;
 
   const labelClass =
-    "mb-1.5 block text-[12px] font-semibold text-slate-600";
+    "mb-1.5 block text-[12px] font-semibold text-slate-600 ";
 
   // =====================================
   // HANDLE CHANGE
@@ -1612,7 +1612,7 @@ export default function AddNewUser() {
       minHeight: "38px",
       height: "38px",
       borderRadius: "2px",
-      borderColor: state.isFocused ? "#3b82f6" : "#e2e8f0",
+      borderColor: state.isFocused ? "#3b82f6" : "#92989f",
       boxShadow: state.isFocused
         ? "0 0 0 1px rgba(59,130,246,0.12)"
         : "none",
@@ -1620,7 +1620,7 @@ export default function AddNewUser() {
       backgroundColor: "#fff",
       cursor: "pointer",
       "&:hover": {
-        borderColor: "#94a3b8",
+        borderColor: "#3d4148",
       },
     }),
 
@@ -1693,11 +1693,11 @@ export default function AddNewUser() {
         />
       </div>
 
-      <div className="mx-auto max-w-7xl pt-[66px] sm:pt-0">
+      <div className="mx-auto  pt-[66px] sm:pt-0">
 
         {/* PAGE HEADER */}
 
-        <div className="mb-3 flex min-h-[52px] items-center gap-2 border border-slate-200 bg-white px-3 py-2">
+        <div className="mb-3 flex min-h-[52px] items-center gap-2 border border-slate-400 rounded bg-white px-3 py-2">
 
           <div className="hidden sm:block">
             <BackButton fallback="/all-users/list" />
@@ -1720,12 +1720,12 @@ export default function AddNewUser() {
 
             </div>
 
-            <p className="hidden text-[10px] text-slate-400 sm:block">
+            <p className="hidden text-[10px] text-slate-600 sm:block">
               Manage system users and account details
             </p>
           </div>
 
-          <div className="ml-auto hidden text-[10px] text-slate-400 sm:block">
+          <div className="ml-auto hidden text-[10px] text-red-500 sm:block">
             * Required fields
           </div>
 
@@ -1735,12 +1735,12 @@ export default function AddNewUser() {
 
         <form
           onSubmit={handleSubmit}
-          className="border border-slate-200 bg-white"
+          className="border border-slate-400 rounded bg-white"
         >
 
           {/* FORM HEADER */}
 
-          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2.5">
+          <div className="flex items-center justify-between border-b border-slate-400 rounded bg-slate-50 px-3 py-2.5">
 
             <div>
               <h2 className="text-[13px] font-bold text-slate-700">
@@ -1928,7 +1928,7 @@ export default function AddNewUser() {
                   transition-colors hover:bg-blue-700
                   active:bg-blue-800
                   disabled:cursor-not-allowed
-                  disabled:opacity-60
+                  disabled:opacity-60 rounded
                   sm:w-auto sm:min-w-[160px]
                 "
               >

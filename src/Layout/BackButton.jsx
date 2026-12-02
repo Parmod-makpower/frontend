@@ -29,7 +29,7 @@ export default function BackButton({
         h-10
         items-center
         gap-2
-        rounded-xl
+        rounded
         border
         border-slate-300
         bg-white
