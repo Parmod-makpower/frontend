@@ -1087,7 +1087,7 @@ export default function HomePage() {
                     "
                   />
                 }
-                title="Product PDF"
+                title="Catalogue"
                 description="Download products"
                 action={
                   <>
@@ -1188,17 +1188,7 @@ export default function HomePage() {
             />
           </section>
 
-          {/* =================================================
-              SPECIAL SCHEME PRODUCTS
-              EXISTING CODE PRESERVED / DISABLED
-          ================================================== */}
-
-          {/*
-          <SlidingProductsCards
-            trendingIds={schemeIds}
-            title="Special Scheme Products"
-          />
-          */}
+          
         </div>
       </main>
     </>

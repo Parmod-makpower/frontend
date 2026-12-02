@@ -1,1572 +1,808 @@
-// import { useState, useMemo } from "react";
-// import { useOrders } from "../../hooks/useOrders";
-// import { useAuth } from "../../context/AuthContext";
-// import { useNavigate } from "react-router-dom";
-// import { FaCalendarAlt, FaFilter } from "react-icons/fa";
-// import TrackingFilter from "../../components/TrackingFilter";
-// import { IoChevronBack } from "react-icons/io5";
-// import axios from "../../api/axios"
 
-
-// const TrackingOrdersPage = () => {
-//     const { user } = useAuth();
-//     const navigate = useNavigate();
-//     const [selectedOrders, setSelectedOrders] = useState([]);
-//     const [statusFilter, setStatusFilter] = useState("ALL");
-
-
-//     const toggleSelectOrder = (id) => {
-//         setSelectedOrders(prev =>
-//             prev.includes(id)
-//                 ? prev.filter(o => o !== id)
-//                 : [...prev, id]
-//         );
-//     };
-
-//     const selectAllOrders = () => {
-//         const visibleIds = filteredOrders.map(o => o.id);
-
-//         const allSelected = visibleIds.every(id =>
-//             selectedOrders.includes(id)
-//         );
-
-//         if (allSelected) {
-//             // sirf visible orders unselect
-//             setSelectedOrders(prev =>
-//                 prev.filter(id => !visibleIds.includes(id))
-//             );
-//         } else {
-//             // sirf visible orders select
-//             setSelectedOrders(prev =>
-//                 Array.from(new Set([...prev, ...visibleIds]))
-//             );
-//         }
-//     };
-
-
-
-//     const [drawerOpen, setDrawerOpen] = useState(false);
-
-//     // 🔹 Input typing ke liye (API hit nahi hogi)
-//     const [tempFilters, setTempFilters] = useState({
-//         order_id: "",
-//         party_name: "",
-//         from_date: "",
-//         to_date: "",
-//     });
-
-//     // 🔹 Sirf Apply button par change honge (API hit)
-//     const [appliedFilters, setAppliedFilters] = useState({
-//         order_id: "",
-//         party_name: "",
-//         from_date: "",
-//         to_date: "",
-//     });
-
-//     const {
-//         data: orders = [],
-//         isLoading,
-//         isError,
-//         refetch,
-//     } = useOrders(appliedFilters); // ✅ ONLY applied filters
-
-
-//     const handleDelete = async () => {
-//         if (!window.confirm("Are you sure? This action is PERMANENT.")) return;
-
-//         try {
-//             await axios.post("/crm/orders/bulk-delete/", {
-//                 order_ids: selectedOrders,
-//             });
-
-//             setSelectedOrders([]);
-//             refetch();
-//         } catch (err) {
-//             alert("Delete failed");
-//             console.error(err);
-//         }
-//     };
-//     const filteredOrders = useMemo(() => {
-//         if (statusFilter === "ALL") return orders;
-//         return orders.filter(o => o.status === statusFilter);
-//     }, [orders, statusFilter]);
-
-
-//     if (isLoading) return <p className="p-4 text-sm">Loading...</p>;
-//     if (isError) return <p className="p-4 text-sm text-red-500">Error</p>;
-
-//     return (
-//         <div className="">
-//             {/* MOBILE HEADER */}
-//             <div className="fixed sm:hidden top-0 left-0 right-0 z-50 bg-white p-3 border-b border-gray-300 shadow flex items-center justify-between">
-//                 <button
-//                     onClick={() => window.history.back()}
-//                     className="text-gray-700 hover:text-blue-600 text-2xl font-bold px-1"
-//                 >
-//                     <IoChevronBack />
-//                 </button>
-
-//                 <div className="text-sm text-gray-700 ps-3">
-//                     Filter Orders: <span className="font-semibold">{orders.length}</span>
-//                 </div>
-
-//                 <button
-//                     onClick={() => setDrawerOpen(true)}
-//                     className="px-3 py-2 text-blue-800 text-sm flex items-center gap-2"
-//                 >
-//                     <FaFilter /> Filters
-//                 </button>
-//             </div>
-
-//             <div className="grid grid-cols-12 gap-4 pt-[60px] sm:pt-0 mb-20 sm:mb-0">
-//                 {/* TABLE */}
-//                 <div className="col-span-12 md:col-span-10">
-//                     <div className="h-[74vh] overflow-y-auto">
-//                         <table className="w-full border text-sm text-center">
-//                             <thead className="bg-blue-100 border sticky top-0">
-//                                 <tr>
-//                                     {user?.role === "ADMIN" && (
-//                                         <th className="border">
-//                                             <input
-//                                                 type="checkbox"
-//                                                 checked={
-//                                                     filteredOrders.length > 0 &&
-//                                                     filteredOrders.every(o => selectedOrders.includes(o.id))
-//                                                 }
-
-//                                                 onChange={selectAllOrders}
-//                                             />
-//                                         </th>
-//                                     )}
-//                                     <th className="border">#</th>
-//                                     <th className="border">Order ID</th>
-
-//                                     {(user?.role === "ADMIN" || user?.role === "CRM") && (
-//                                         <th className="border">Party</th>
-//                                     )}
-
-//                                     <th className="border">
-//                                         <select
-//                                             value={statusFilter}
-//                                             onChange={(e) => setStatusFilter(e.target.value)}
-//                                             className="bg-blue-100 px-2 cursor-pointer w-full"
-//                                         >
-//                                             <option value="ALL">All</option>
-//                                             <option value="PENDING">Pending</option>
-//                                             <option value="APPROVED">Approved</option>
-//                                             <option value="REJECTED">Rejected</option>
-//                                             <option value="HOLD">Hold</option>
-//                                         </select>
-//                                     </th>
-
-//                                     <th className="border">Date</th>
-//                                     <th className="border">Time</th>
-//                                     <th className="border">View</th>
-//                                 </tr>
-//                             </thead>
-
-//                             <tbody>
-//                                 {filteredOrders.length === 0 ? (
-//                                     <tr>
-//                                         <td colSpan={5} className="border p-4 text-gray-500">
-//                                             No orders found
-//                                         </td>
-//                                     </tr>
-//                                 ) : (
-//                                     filteredOrders.map((o, i) => (
-//                                         <tr
-//                                             key={o.id}
-//                                             className={`${selectedOrders.includes(o.id)
-//                                                 ? "bg-yellow-200"
-//                                                 : i % 2 === 0
-//                                                     ? "bg-white"
-//                                                     : "bg-green-50"
-//                                                 }
-//                                                 hover:bg-gray-100`}
-
-//                                         >{user?.role === "ADMIN" && (
-//                                             <td className="border">
-//                                                 <input
-//                                                     type="checkbox"
-//                                                     checked={selectedOrders.includes(o.id)}
-//                                                     onChange={() => toggleSelectOrder(o.id)}
-//                                                 />
-//                                             </td>
-//                                         )}
-//                                             <td className="border">{i + 1}</td>
-//                                             <td className="border font-medium ">{o.order_id}</td>
-
-//                                             {(user?.role === "ADMIN" || user?.role === "CRM") && (
-//                                                 <td className="border">{o.ss_name}</td>
-//                                             )}
-
-//                                             <td
-//                                                 className={`border font-semibold
-//                                                         ${o.status === "PENDING"
-//                                                         ? "bg-yellow-100 text-yellow-800"
-//                                                         : o.status === "APPROVED"
-//                                                             ? "bg-green-100 text-green-800"
-//                                                         : o.status === "HOLD"
-//                                                             ? "bg-gray-100 text-gray-800"
-//                                                             : o.status === "REJECTED"
-//                                                                 ? "bg-red-100 text-red-800"
-//                                                                 : ""
-//                                                     }
-//                                                          `}
-//                                             >
-//                                                 {o.status}
-//                                             </td>
-
-
-//                                             <td className="border text-xs text-gray-600">
-//                                                 <FaCalendarAlt className="inline mr-1 text-gray-400" />
-//                                                 {new Date(o.created_at).toLocaleDateString("en-IN")}
-//                                             </td>
-//                                             <td className="border text-xs text-gray-600">
-//                                                 {new Date(o.created_at).toLocaleTimeString("en-IN", {
-//                                                     hour: "2-digit",
-//                                                     minute: "2-digit",
-//                                                     hour12: true
-//                                                 })}
-//                                             </td>
-//                                             <td className="border cursor-pointer" onClick={() =>
-//                                                 navigate(`/orders-tracking/${o.order_id}`)
-//                                             }><a className="text-blue-600">open</a></td>
-//                                         </tr>
-//                                     ))
-//                                 )}
-//                             </tbody>
-//                         </table>
-//                     </div>
-
-//                     <div className="text-xs px-2 flex justify-between items-center bg-blue-100 ">
-//                         <p className="py-1"> Showing <b>{filteredOrders.length}</b> orders</p>
-//                         {user?.role === "ADMIN" && (
-//                             <button
-//                                 disabled={selectedOrders.length === 0}
-//                                 onClick={handleDelete}
-//                                 className={`text-sm px-3 py-1 rounded 
-//                              ${selectedOrders.length === 0
-//                                         ? "bg-gray-300 cursor-not-allowed"
-//                                         : "bg-red-500 text-white"
-//                                     }`}
-//                             >
-//                                 Permanent Delete ({selectedOrders.length})
-//                             </button>
-//                         )}
-//                     </div>
-//                 </div>
-
-//                 {/* DESKTOP FILTER */}
-//                 <div className="hidden md:block col-span-2">
-//                     <TrackingFilter
-//                         open={true}
-//                         setOpen={() => { }}
-//                         filters={tempFilters}
-//                         setFilters={setTempFilters}
-//                         inline={true}
-//                         onApply={() => {
-//                             setAppliedFilters(tempFilters);
-//                             refetch();
-//                         }}
-//                     />
-//                 </div>
-//             </div>
-
-//             {/* MOBILE FILTER DRAWER */}
-//             <TrackingFilter
-//                 open={drawerOpen}
-//                 setOpen={setDrawerOpen}
-//                 filters={tempFilters}
-//                 setFilters={setTempFilters}
-//                 onApply={() => {
-//                     setAppliedFilters(tempFilters);
-//                     refetch();
-//                     setDrawerOpen(false);
-//                 }}
-//             />
-//         </div>
-//     );
-// };
-
-// export default TrackingOrdersPage;
-
-
-
-
-import { useState, useMemo } from "react";
+import { useMemo, useState, useCallback } from "react";
 import { useOrders } from "../../hooks/useOrders";
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
-
-import {
-    FaCalendarAlt,
-    FaFilter,
-    FaChevronRight,
-    FaSyncAlt,
-    FaBoxOpen,
-    FaSearch,
-} from "react-icons/fa";
-
-import TrackingFilter from "../../components/TrackingFilter";
+import { useCachedSSUsers } from "../../auth/useSS";
+import { FaCalendarAlt, FaFilter, FaTimes } from "react-icons/fa";
 import { IoChevronBack } from "react-icons/io5";
 import axios from "../../api/axios";
 
+// ------------------------------------------------------
+// CONSTANTS
+// ------------------------------------------------------
 
-/* =========================================================
-   STATUS
-========================================================= */
-
-const getStatusStyle = (status) => {
-    switch (status) {
-        case "PENDING":
-            return "bg-amber-50 text-amber-700 border-amber-100";
-
-        case "APPROVED":
-            return "bg-emerald-50 text-emerald-700 border-emerald-100";
-
-        case "HOLD":
-            return "bg-slate-100 text-slate-700 border-slate-200";
-
-        case "REJECTED":
-            return "bg-red-50 text-red-700 border-red-100";
-
-        default:
-            return "bg-slate-50 text-slate-600 border-slate-200";
-    }
+const EMPTY_FILTERS = {
+    order_id: "",
+    party_name: "",
+    from_date: "",
+    to_date: "",
 };
 
+const STATUS_OPTIONS = [
+    { value: "ALL", label: "All Status" },
+    { value: "PENDING", label: "Pending" },
+    { value: "APPROVED", label: "Approved" },
+    { value: "REJECTED", label: "Rejected" },
+    { value: "HOLD", label: "Hold" },
+];
 
-/* =========================================================
-   MAIN
-========================================================= */
+const STATUS_STYLES = {
+    PENDING: "bg-amber-50 text-amber-700 border-amber-200",
+    APPROVED: "bg-green-50 text-green-700 border-green-200",
+    REJECTED: "bg-red-50 text-red-700 border-red-200",
+    HOLD: "bg-gray-100 text-gray-700 border-gray-200",
+};
+
+// ------------------------------------------------------
+// REUSABLE FILTER FIELDS
+// ------------------------------------------------------
+
+const FilterFields = ({
+    filters,
+    setFilters,
+    filteredParties,
+    showSuggestions,
+    setShowSuggestions,
+    isPartyVisible,
+}) => {
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+
+        setFilters((prev) => ({
+            ...prev,
+            [name]: value,
+        }));
+    };
+
+    return (
+        <div className="space-y-3">
+            {/* ORDER ID */}
+            <div>
+                <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                    Order ID
+                </label>
+
+                <input
+                    type="text"
+                    name="order_id"
+                    value={filters.order_id || ""}
+                    onChange={handleChange}
+                    placeholder="Search order ID"
+                    className="w-full h-9 px-2.5 text-xs border border-gray-300 rounded-md outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-100"
+                />
+            </div>
+
+            {/* PARTY NAME */}
+            {isPartyVisible && (
+                <div className="relative">
+                    <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                        Party Name
+                    </label>
+
+                    <input
+                        type="text"
+                        name="party_name"
+                        value={filters.party_name || ""}
+                        onChange={(e) => {
+                            handleChange(e);
+                            setShowSuggestions(true);
+                        }}
+                        onFocus={() => setShowSuggestions(true)}
+                        placeholder="Search party"
+                        autoComplete="off"
+                        className="w-full h-9 px-2.5 text-xs border border-gray-300 rounded-md outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-100"
+                    />
+
+                    {showSuggestions && filters.party_name?.length > 0 && (
+                        <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-300 rounded-md max-h-40 overflow-y-auto z-[70] shadow-lg">
+                            {filteredParties.length > 0 ? (
+                                filteredParties.map((party) => (
+                                    <button
+                                        type="button"
+                                        key={party.id}
+                                        onClick={() => {
+                                            setFilters((prev) => ({
+                                                ...prev,
+                                                party_name: party.party_name,
+                                            }));
+
+                                            setShowSuggestions(false);
+                                        }}
+                                        className="w-full text-left px-3 py-1 text-xs text-gray-700 hover:bg-blue-50 border-b border-gray-100 last:border-0"
+                                    >
+                                        {party.party_name}
+                                    </button>
+                                ))
+                            ) : (
+                                <div className="px-3 py-1 text-xs text-gray-500">
+                                    No match found
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* FROM DATE */}
+            <div>
+                <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                    From Date
+                </label>
+
+                <input
+                    type="date"
+                    name="from_date"
+                    value={filters.from_date || ""}
+                    onChange={handleChange}
+                    className="w-full h-9 px-2 text-xs border border-gray-300 rounded-md outline-none focus:border-blue-500"
+                />
+            </div>
+
+            {/* TO DATE */}
+            <div>
+                <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                    To Date
+                </label>
+
+                <input
+                    type="date"
+                    name="to_date"
+                    value={filters.to_date || ""}
+                    onChange={handleChange}
+                    min={filters.from_date || undefined}
+                    className="w-full h-9 px-2 text-xs border border-gray-300 rounded-md outline-none focus:border-blue-500"
+                />
+            </div>
+        </div>
+    );
+};
+
+// ------------------------------------------------------
+// TRACKING FILTER - SAME FILE
+// ------------------------------------------------------
+
+const TrackingFilter = ({
+    open,
+    setOpen,
+    filters,
+    setFilters,
+    onApply,
+    user,
+}) => {
+    const { data: ssUsers = [] } = useCachedSSUsers();
+
+    const [showSuggestions, setShowSuggestions] = useState(false);
+
+    const isPartyVisible =
+        user?.role === "ADMIN" || user?.role === "CRM";
+
+    const filteredParties = useMemo(() => {
+        const search = (filters.party_name || "").trim().toLowerCase();
+
+        if (!search) return [];
+
+        return ssUsers.filter((party) =>
+            (party.party_name || "").toLowerCase().includes(search)
+        );
+    }, [ssUsers, filters.party_name]);
+
+    const handleApply = () => {
+        onApply(filters);
+        setShowSuggestions(false);
+        setOpen(false);
+    };
+
+    const handleClear = () => {
+        const clearedFilters = { ...EMPTY_FILTERS };
+
+        setFilters(clearedFilters);
+        onApply(clearedFilters);
+
+        setShowSuggestions(false);
+        setOpen(false);
+    };
+
+    const filterFields = (
+        <FilterFields
+            filters={filters}
+            setFilters={setFilters}
+            filteredParties={filteredParties}
+            showSuggestions={showSuggestions}
+            setShowSuggestions={setShowSuggestions}
+            isPartyVisible={isPartyVisible}
+        />
+    );
+
+    const filterActions = (
+        <div className="flex gap-2 pt-3 border-t border-gray-200">
+            <button
+                type="button"
+                onClick={handleClear}
+                className="flex-1 h-8 rounded-md border border-gray-300 bg-gray-100 text-gray-700 text-xs font-semibold hover:bg-gray-200 transition"
+            >
+                Clear
+            </button>
+
+            <button
+                type="button"
+                onClick={handleApply}
+                className="flex-1 h-8 rounded-md bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+            >
+                Apply Filters
+            </button>
+        </div>
+    );
+
+    return (
+        <>
+            {/* DESKTOP FILTER PANEL */}
+            <aside className="hidden md:block bg-white border border-gray-300 rounded-md p-3 h-fit">
+                <div className="flex items-center gap-2 pb-3 mb-3 border-b border-gray-200">
+                    <FaFilter className="text-blue-600 text-xs" />
+
+                    <h3 className="text-sm font-semibold text-gray-800">
+                        Filters
+                    </h3>
+                </div>
+
+                {filterFields}
+
+                <div className="mt-4">
+                    {filterActions}
+                </div>
+            </aside>
+
+            {/* MOBILE FILTER DRAWER */}
+            {open && (
+                <div className="md:hidden fixed inset-0 z-[100]">
+                    <div
+                        className="absolute inset-0 bg-black/40"
+                        onClick={() => setOpen(false)}
+                    />
+
+                    <div className="absolute right-0 top-0 h-full w-[ min(88%,360px)] bg-white shadow-xl flex flex-col">
+                        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+                            <div className="flex items-center gap-2">
+                                <FaFilter className="text-blue-600 text-sm" />
+
+                                <h3 className="text-sm font-semibold text-gray-800">
+                                    Filter Orders
+                                </h3>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => setOpen(false)}
+                                className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 text-gray-600 hover:bg-gray-100"
+                            >
+                                <FaTimes />
+                            </button>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-4">
+                            {filterFields}
+                        </div>
+
+                        <div className="p-4 border-t border-gray-200">
+                            {filterActions}
+                        </div>
+                    </div>
+                </div>
+            )}
+        </>
+    );
+};
+
+// ------------------------------------------------------
+// MAIN TRACKING ORDERS PAGE
+// ------------------------------------------------------
 
 const TrackingOrdersPage = () => {
-
     const { user } = useAuth();
     const navigate = useNavigate();
+
+    const isAdmin = user?.role === "ADMIN";
+    const isPartyVisible =
+        user?.role === "ADMIN" || user?.role === "CRM";
 
     const [selectedOrders, setSelectedOrders] = useState([]);
     const [statusFilter, setStatusFilter] = useState("ALL");
     const [drawerOpen, setDrawerOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
 
-
-    /* =====================================================
-       FILTERS
-    ===================================================== */
-
+    // Temporary filters: typing does not trigger API
     const [tempFilters, setTempFilters] = useState({
-        order_id: "",
-        party_name: "",
-        from_date: "",
-        to_date: "",
+        ...EMPTY_FILTERS,
     });
 
+    // Applied filters: passed to orders hook
     const [appliedFilters, setAppliedFilters] = useState({
-        order_id: "",
-        party_name: "",
-        from_date: "",
-        to_date: "",
+        ...EMPTY_FILTERS,
     });
-
-
-    /* =====================================================
-       ORDERS
-    ===================================================== */
 
     const {
         data: orders = [],
         isLoading,
         isError,
-        isFetching,
         refetch,
     } = useOrders(appliedFilters);
 
+    // --------------------------------------------------
+    // APPLY FILTERS
+    // --------------------------------------------------
 
-    /* =====================================================
-       SELECT
-    ===================================================== */
+    const handleApplyFilters = useCallback((nextFilters) => {
+        setAppliedFilters({ ...nextFilters });
+    }, []);
 
-    const toggleSelectOrder = (id) => {
+    // --------------------------------------------------
+    // STATUS FILTER
+    // --------------------------------------------------
 
+    const filteredOrders = useMemo(() => {
+        if (statusFilter === "ALL") return orders;
+
+        return orders.filter(
+            (order) => order.status === statusFilter
+        );
+    }, [orders, statusFilter]);
+
+    // --------------------------------------------------
+    // SELECTION
+    // --------------------------------------------------
+
+    const selectedOrderSet = useMemo(
+        () => new Set(selectedOrders),
+        [selectedOrders]
+    );
+
+    const allVisibleSelected =
+        filteredOrders.length > 0 &&
+        filteredOrders.every((order) =>
+            selectedOrderSet.has(order.id)
+        );
+
+    const toggleSelectOrder = useCallback((id) => {
         setSelectedOrders((prev) =>
             prev.includes(id)
-                ? prev.filter((o) => o !== id)
+                ? prev.filter((orderId) => orderId !== id)
                 : [...prev, id]
         );
+    }, []);
 
-    };
+    const selectAllOrders = useCallback(() => {
+        const visibleIds = filteredOrders.map((order) => order.id);
 
+        if (visibleIds.length === 0) return;
 
-    const selectAllOrders = () => {
-
-        const visibleIds = filteredOrders.map((o) => o.id);
-
-        const allSelected = visibleIds.every((id) =>
-            selectedOrders.includes(id)
-        );
-
-        if (allSelected) {
-
-            setSelectedOrders((prev) =>
-                prev.filter((id) => !visibleIds.includes(id))
+        setSelectedOrders((prev) => {
+            const allSelected = visibleIds.every((id) =>
+                prev.includes(id)
             );
 
-        } else {
+            if (allSelected) {
+                // Only unselect currently visible orders
+                return prev.filter(
+                    (id) => !visibleIds.includes(id)
+                );
+            }
 
-            setSelectedOrders((prev) =>
-                Array.from(
-                    new Set([
-                        ...prev,
-                        ...visibleIds,
-                    ])
-                )
+            // Select visible orders without duplicates
+            return Array.from(
+                new Set([...prev, ...visibleIds])
             );
+        });
+    }, [filteredOrders]);
 
-        }
-    };
-
-
-    /* =====================================================
-       DELETE
-    ===================================================== */
+    // --------------------------------------------------
+    // BULK DELETE
+    // --------------------------------------------------
 
     const handleDelete = async () => {
-
-        if (
-            !window.confirm(
-                "Are you sure? This action is PERMANENT."
-            )
-        ) {
+        if (!isAdmin || selectedOrders.length === 0 || isDeleting) {
             return;
         }
 
-        try {
+        const confirmed = window.confirm(
+            `Are you sure you want to permanently delete ${selectedOrders.length} selected order(s)? This action cannot be undone.`
+        );
 
-            await axios.post(
-                "/crm/orders/bulk-delete/",
-                {
-                    order_ids: selectedOrders,
-                }
-            );
+        if (!confirmed) return;
+
+        setIsDeleting(true);
+
+        try {
+            await axios.post("/crm/orders/bulk-delete/", {
+                order_ids: selectedOrders,
+            });
 
             setSelectedOrders([]);
 
-            refetch();
+            await refetch();
 
-        } catch (err) {
-
-            alert("Delete failed");
-
-            console.error(err);
-
+            alert("Selected orders deleted successfully.");
+        } catch (error) {
+            console.error("Bulk delete failed:", error);
+            alert("Delete failed. Please try again.");
+        } finally {
+            setIsDeleting(false);
         }
     };
 
+    // --------------------------------------------------
+    // DATE / TIME FORMAT
+    // --------------------------------------------------
 
-    /* =====================================================
-       STATUS FILTER
-    ===================================================== */
+    const formatDate = (dateValue) => {
+        if (!dateValue) return "-";
 
-    const filteredOrders = useMemo(() => {
+        const date = new Date(dateValue);
 
-        if (statusFilter === "ALL") {
-            return orders;
-        }
+        if (Number.isNaN(date.getTime())) return "-";
 
-        return orders.filter(
-            (o) => o.status === statusFilter
-        );
+        return date.toLocaleDateString("en-IN");
+    };
 
-    }, [orders, statusFilter]);
+    const formatTime = (dateValue) => {
+        if (!dateValue) return "-";
 
+        const date = new Date(dateValue);
 
-    /* =====================================================
-       LOADING
-    ===================================================== */
+        if (Number.isNaN(date.getTime())) return "-";
+
+        return date.toLocaleTimeString("en-IN", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+        });
+    };
+
+    // --------------------------------------------------
+    // LOADING
+    // --------------------------------------------------
 
     if (isLoading) {
-
         return (
-            <div className="min-h-screen bg-slate-50 p-3 sm:p-5">
+            <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
+                <div className="w-8 h-8 border-[3px] border-blue-200 border-t-blue-600 rounded-full animate-spin" />
 
-                <div className="mx-auto max-w-7xl">
-
-                    {/* HEADER SKELETON */}
-
-                    <div
-                        className="
-                            h-16
-                            animate-pulse
-                            rounded-2xl
-                            bg-white
-                            border border-slate-200
-                        "
-                    />
-
-                    {/* TABLE SKELETON */}
-
-                    <div
-                        className="
-                            mt-4
-                            overflow-hidden
-                            rounded-2xl
-                            border border-slate-200
-                            bg-white
-                            shadow-sm
-                        "
-                    >
-
-                        <div className="h-12 bg-slate-100 animate-pulse" />
-
-                        <div className="space-y-2 p-3">
-
-                            {[1, 2, 3, 4, 5, 6, 7].map(
-                                (item) => (
-
-                                    <div
-                                        key={item}
-                                        className="
-                                            h-12
-                                            rounded-xl
-                                            bg-slate-50
-                                            animate-pulse
-                                        "
-                                    />
-
-                                )
-                            )}
-
-                        </div>
-
-                    </div>
-
-                </div>
-
+                <p className="text-sm text-gray-600">
+                    Loading tracking orders...
+                </p>
             </div>
         );
     }
 
-
-    /* =====================================================
-       ERROR
-    ===================================================== */
+    // --------------------------------------------------
+    // ERROR
+    // --------------------------------------------------
 
     if (isError) {
-
         return (
-            <div className="min-h-screen bg-slate-50 p-4">
+            <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 p-4">
+                <p className="text-sm font-semibold text-red-600">
+                    Unable to load orders.
+                </p>
 
-                <div className="flex min-h-[70vh] items-center justify-center">
-
-                    <div
-                        className="
-                            w-full max-w-sm
-                            rounded-2xl
-                            border border-red-100
-                            bg-white
-                            p-7
-                            text-center
-                            shadow-sm
-                            animate-[fadeIn_.35s_ease-out]
-                        "
-                    >
-
-                        <div
-                            className="
-                                mx-auto
-                                flex h-12 w-12
-                                items-center justify-center
-                                rounded-xl
-                                bg-red-50
-                                text-red-500
-                            "
-                        >
-                            <FaBoxOpen />
-                        </div>
-
-                        <h2 className="mt-4 text-sm font-bold text-slate-900">
-                            Unable to load orders
-                        </h2>
-
-                        <p className="mt-1 text-xs text-slate-400">
-                            Please try again.
-                        </p>
-
-                        <button
-                            onClick={() => refetch()}
-                            className="
-                                mt-5
-                                rounded-xl
-                                bg-blue-600
-                                px-5 py-2.5
-                                text-xs font-bold
-                                text-white
-                                transition-all
-                                duration-200
-                                hover:bg-blue-700
-                                hover:-translate-y-0.5
-                                hover:shadow-lg
-                                active:scale-95
-                            "
-                        >
-                            Try Again
-                        </button>
-
-                    </div>
-
-                </div>
-
+                <button
+                    type="button"
+                    onClick={() => refetch()}
+                    className="px-4 py-1 rounded-md bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700"
+                >
+                    Retry
+                </button>
             </div>
         );
     }
 
+    // --------------------------------------------------
+    // TABLE COLUMN COUNT
+    // --------------------------------------------------
 
-    /* =====================================================
-       PAGE
-    ===================================================== */
+    const totalColumns =
+        6 + (isAdmin ? 1 : 0) + (isPartyVisible ? 1 : 0);
 
     return (
-
-        <div
-            className="
-                min-h-screen
-                bg-slate-50
-                text-slate-800
-            "
-        >
-
-
-            {/* =================================================
+        <div className=" bg-gray-50">
+            {/* ------------------------------------------
                 MOBILE HEADER
-            ================================================= */}
+            ------------------------------------------ */}
 
-            <div
-                className="
-                    fixed
-                    left-0 right-0 top-0
-                    z-50
-                    flex
-                    items-center
-                    justify-between
-                    border-b border-slate-200
-                    bg-white/90
-                    px-3 py-3
-                    shadow-sm
-                    backdrop-blur-xl
-                    sm:hidden
-                "
-            >
-
-                {/* BACK */}
-
+            <div className="md:hidden fixed top-0 left-0 right-0 z-40 h-12 bg-white border-b border-gray-300 shadow-sm flex items-center justify-between px-3">
                 <button
+                    type="button"
                     onClick={() => window.history.back()}
-                    className="
-                        flex h-9 w-9
-                        items-center justify-center
-                        rounded-xl
-                        bg-slate-100
-                        text-slate-700
-                        transition-all
-                        duration-200
-                        hover:bg-slate-200
-                        active:scale-90
-                    "
+                    className="w-8 h-8 flex items-center justify-center text-gray-700 hover:text-blue-600"
+                    aria-label="Go back"
                 >
-                    <IoChevronBack />
+                    <IoChevronBack className="text-xl" />
                 </button>
 
-
-                {/* TITLE */}
-
-                <div className="text-center">
-
-                    <p
-                        className="
-                            text-[9px]
-                            font-bold
-                            uppercase
-                            tracking-[0.16em]
-                            text-blue-600
-                        "
-                    >
-                        Order Tracking
-                    </p>
-
-                    <p className="text-xs font-bold text-slate-800">
-                        {filteredOrders.length} Orders
-                    </p>
-
+                <div className="text-xs text-gray-700 font-medium">
+                    Tracking Orders{" "}
+                    <span className="font-bold text-blue-700">
+                        ({orders.length})
+                    </span>
                 </div>
 
-
-                {/* FILTER */}
-
                 <button
+                    type="button"
                     onClick={() => setDrawerOpen(true)}
-                    className="
-                        flex
-                        items-center
-                        gap-1.5
-                        rounded-xl
-                        bg-blue-50
-                        px-3 py-2
-                        text-[11px]
-                        font-bold
-                        text-blue-700
-                        transition-all
-                        duration-200
-                        hover:bg-blue-100
-                        active:scale-95
-                    "
+                    className="h-8 px-3 flex items-center gap-2 text-xs font-semibold text-blue-700 border border-blue-200 rounded-md bg-blue-50"
                 >
-
-                    <FaFilter className="text-[10px]" />
-
+                    <FaFilter />
                     Filters
-
                 </button>
-
             </div>
 
+            {/* ------------------------------------------
+                MAIN CONTENT
+            ------------------------------------------ */}
 
-            {/* =================================================
-                MAIN GRID
-            ================================================= */}
+            <div className="pt-14 md:pt-0 px-2 sm:px-3 pb-5">
+                <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px] gap-3 items-start">
 
-            <div
-                className="
-                    grid
-                    grid-cols-12
-                    gap-4
-                    px-3
-                    pb-20
-                    pt-[64px]
-                    sm:px-5
-                    sm:pb-5
-                    sm:pt-4
-                "
-            >
+                    {/* ----------------------------------
+                        ORDERS TABLE
+                    ---------------------------------- */}
 
+                    <section className="min-w-0 bg-white border border-gray-300 rounded overflow-hidden">
+                        {/* TABLE TOP BAR */}
 
-                {/* =================================================
-                    ORDER SECTION
-                ================================================= */}
+                        <div className="flex items-center justify-between gap-2 px-3 py-1 border-b border-gray-200">
+                            <div>
+                                <h2 className="text-sm font-semibold text-gray-800">
+                                    Tracking Orders
+                                </h2>
 
-                <div className="col-span-12 md:col-span-10">
-
-
-                    <div
-                        className="
-                            overflow-hidden
-                            rounded-2xl
-                            border border-slate-200
-                            bg-white
-                            shadow-sm
-                            transition-shadow
-                            duration-300
-                            hover:shadow-md
-                        "
-                    >
-
-
-                        {/* =================================================
-                            DESKTOP HEADER
-                        ================================================= */}
-
-                        <div
-                            className="
-                                hidden
-                                items-center
-                                justify-between
-                                border-b border-slate-100
-                                px-4 py-3
-                                sm:flex
-                            "
-                        >
-
-                            <div className="flex items-center gap-3">
-
-                                <div
-                                    className="
-                                        flex h-10 w-10
-                                        items-center justify-center
-                                        rounded-xl
-                                        bg-blue-50
-                                        text-blue-600
-                                        transition-all
-                                        duration-300
-                                        hover:scale-105
-                                        hover:rotate-2
-                                    "
-                                >
-                                    <FaBoxOpen />
-                                </div>
-
-
-                                <div>
-
-                                    <h1
-                                        className="
-                                            text-sm
-                                            font-bold
-                                            text-slate-900
-                                        "
-                                    >
-                                        Order Tracking
-                                    </h1>
-
-                                    <p
-                                        className="
-                                            mt-0.5
-                                            text-[10px]
-                                            text-slate-400
-                                        "
-                                    >
-                                        {filteredOrders.length} orders
-                                        {isFetching && (
-                                            <span className="ml-1 text-blue-500">
-                                                • Updating
-                                            </span>
-                                        )}
-                                    </p>
-
-                                </div>
-
+                                <p className="text-[10px] text-gray-500 mt-0.5">
+                                    {filteredOrders.length} orders found
+                                </p>
                             </div>
 
+                            <div className="flex items-center gap-2">
+                                <label className="text-[10px] text-gray-500 hidden sm:block">
+                                    Status
+                                </label>
 
-                            {/* REFRESH */}
-
-                            <button
-                                onClick={() => refetch()}
-                                disabled={isFetching}
-                                className="
-                                    group
-                                    flex
-                                    items-center
-                                    gap-2
-                                    rounded-xl
-                                    border border-slate-200
-                                    px-3 py-2
-                                    text-[11px]
-                                    font-semibold
-                                    text-slate-600
-                                    transition-all
-                                    duration-200
-                                    hover:border-blue-200
-                                    hover:bg-blue-50
-                                    hover:text-blue-600
-                                    active:scale-95
-                                    disabled:opacity-50
-                                "
-                            >
-
-                                <FaSyncAlt
-                                    className={`
-                                        transition-transform
-                                        duration-300
-                                        ${
-                                            isFetching
-                                                ? "animate-spin"
-                                                : "group-hover:rotate-180"
-                                        }
-                                    `}
-                                />
-
-                                Refresh
-
-                            </button>
-
+                                <select
+                                    value={statusFilter}
+                                    onChange={(e) =>
+                                        setStatusFilter(e.target.value)
+                                    }
+                                    className="h-8 max-w-[135px] px-2 text-xs border border-gray-300 rounded-md bg-white outline-none focus:border-blue-500"
+                                >
+                                    {STATUS_OPTIONS.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                         </div>
 
+                        {/* TABLE SCROLL AREA */}
 
-                        {/* =================================================
-                            TABLE
-                        ================================================= */}
-
-                        <div
-                            className="
-                                max-h-[74vh]
-                                overflow-auto
-                                scrollbar-thin
-                            "
-                        >
-
-                            <table
-                                className="
-                                    w-full
-                                    min-w-[700px]
-                                    border-collapse
-                                    text-xs
-                                    text-center
-                                "
-                            >
-
-                                {/* =================================================
-                                    THEAD
-                                ================================================= */}
-
-                                <thead
-                                    className="
-                                        sticky
-                                        top-0
-                                        z-10
-                                        bg-blue-50
-                                    "
-                                >
-
-                                    <tr>
-
-                                        {/* ADMIN */}
-
-                                        {user?.role === "ADMIN" && (
-
-                                            <th
-                                                className="
-                                                    border-b
-                                                    border-slate-200
-                                                    px-3 py-3
-                                                "
-                                            >
-
+                        <div className="overflow-auto max-h-[calc(88dvh-120px)] md:max-h-[calc(88dvh-125px)]">
+                            <table className="w-full min-w-[760px] border-collapse text-center text-xs">
+                                <thead className="sticky top-0 z-20 bg-blue-50">
+                                    <tr className="text-gray-700">
+                                        {isAdmin && (
+                                            <th className="border border-gray-300 px-2 py-1 w-9">
                                                 <input
                                                     type="checkbox"
-                                                    checked={
-                                                        filteredOrders.length > 0 &&
-                                                        filteredOrders.every(
-                                                            (o) =>
-                                                                selectedOrders.includes(
-                                                                    o.id
-                                                                )
-                                                        )
-                                                    }
-                                                    onChange={
-                                                        selectAllOrders
-                                                    }
-                                                    className="
-                                                        h-3.5
-                                                        w-3.5
-                                                        cursor-pointer
-                                                        accent-blue-600
-                                                    "
+                                                    checked={allVisibleSelected}
+                                                    onChange={selectAllOrders}
+                                                    disabled={filteredOrders.length === 0}
+                                                    className="w-3.5 h-3.5 cursor-pointer accent-blue-600"
+                                                    aria-label="Select all visible orders"
                                                 />
-
                                             </th>
-
                                         )}
 
-
-                                        <th className="border-b border-slate-200 px-3 py-3 text-slate-500">
+                                        <th className="border border-gray-300 px-2 py-1 w-10">
                                             #
                                         </th>
 
-                                        <th className="border-b border-slate-200 px-3 py-3 text-slate-500">
+                                        <th className="border border-gray-300 px-3 py-1">
                                             Order ID
                                         </th>
 
-
-                                        {(user?.role === "ADMIN" ||
-                                            user?.role === "CRM") && (
-
-                                            <th className="border-b border-slate-200 px-3 py-3 text-slate-500">
+                                        {isPartyVisible && (
+                                            <th className="border border-gray-300 px-3 py-1">
                                                 Party
                                             </th>
-
                                         )}
 
-
-                                        <th className="border-b border-slate-200 px-3 py-3">
-
-                                            <select
-                                                value={statusFilter}
-                                                onChange={(e) =>
-                                                    setStatusFilter(
-                                                        e.target.value
-                                                    )
-                                                }
-                                                className="
-                                                    cursor-pointer
-                                                    rounded-lg
-                                                    bg-blue-50
-                                                    px-2 py-1
-                                                    text-[10px]
-                                                    font-bold
-                                                    text-slate-600
-                                                    outline-none
-                                                    transition-all
-                                                    hover:bg-blue-100
-                                                "
-                                            >
-
-                                                <option value="ALL">
-                                                    All Status
-                                                </option>
-
-                                                <option value="PENDING">
-                                                    Pending
-                                                </option>
-
-                                                <option value="APPROVED">
-                                                    Approved
-                                                </option>
-
-                                                <option value="REJECTED">
-                                                    Rejected
-                                                </option>
-
-                                                <option value="HOLD">
-                                                    Hold
-                                                </option>
-
-                                            </select>
-
+                                        <th className="border border-gray-300 px-3 py-1">
+                                            Status
                                         </th>
 
-
-                                        <th className="border-b border-slate-200 px-3 py-3 text-slate-500">
+                                        <th className="border border-gray-300 px-3 py-1">
                                             Date
                                         </th>
 
-                                        <th className="border-b border-slate-200 px-3 py-3 text-slate-500">
+                                        <th className="border border-gray-300 px-3 py-1">
                                             Time
                                         </th>
 
-                                        <th className="border-b border-slate-200 px-3 py-3 text-slate-500">
+                                        <th className="border border-gray-300 px-3 py-1">
                                             View
                                         </th>
-
                                     </tr>
-
                                 </thead>
 
-
-                                {/* =================================================
-                                    TBODY
-                                ================================================= */}
-
                                 <tbody>
-
                                     {filteredOrders.length === 0 ? (
-
                                         <tr>
-
                                             <td
-                                                colSpan={
-                                                    user?.role === "ADMIN"
-                                                        ? 8
-                                                        : 7
-                                                }
-                                                className="p-14"
+                                                colSpan={totalColumns}
+                                                className="border border-gray-200 py-10 text-gray-500"
                                             >
-
-                                                <div
-                                                    className="
-                                                        flex
-                                                        flex-col
-                                                        items-center
-                                                        animate-[fadeIn_.4s_ease-out]
-                                                    "
-                                                >
-
-                                                    <div
-                                                        className="
-                                                            flex h-14 w-14
-                                                            items-center
-                                                            justify-center
-                                                            rounded-2xl
-                                                            bg-slate-50
-                                                            text-slate-300
-                                                        "
-                                                    >
-                                                        <FaSearch />
-                                                    </div>
-
-                                                    <p
-                                                        className="
-                                                            mt-3
-                                                            text-xs
-                                                            font-bold
-                                                            text-slate-500
-                                                        "
-                                                    >
-                                                        No orders found
-                                                    </p>
-
-                                                    <p
-                                                        className="
-                                                            mt-1
-                                                            text-[10px]
-                                                            text-slate-400
-                                                        "
-                                                    >
-                                                        Try changing your
-                                                        filters
-                                                    </p>
-
-                                                </div>
-
+                                                No orders found
                                             </td>
-
                                         </tr>
-
                                     ) : (
+                                        filteredOrders.map((order, index) => {
+                                            const isSelected =
+                                                selectedOrderSet.has(order.id);
 
-                                        filteredOrders.map((o, i) => (
+                                            const statusStyle =
+                                                STATUS_STYLES[order.status] ||
+                                                "bg-gray-50 text-gray-700 border-gray-200";
 
-                                            <tr
-                                                key={o.id}
-                                                style={{
-                                                    animationDelay: `${Math.min(
-                                                        i * 35,
-                                                        500
-                                                    )}ms`,
-                                                }}
-                                                className={`
-                                                    group
-                                                    border-b
-                                                    border-slate-100
-                                                    transition-all
-                                                    duration-200
-                                                    animate-[rowIn_.35s_ease-out_both]
-                                                    ${
-                                                        selectedOrders.includes(
-                                                            o.id
-                                                        )
-                                                            ? "bg-amber-50"
-                                                            : "bg-white"
-                                                    }
-                                                    hover:bg-blue-50/50
-                                                `}
-                                            >
-
-                                                {/* ADMIN CHECKBOX */}
-
-                                                {user?.role === "ADMIN" && (
-
-                                                    <td className="px-3 py-3">
-
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={selectedOrders.includes(
-                                                                o.id
-                                                            )}
-                                                            onChange={() =>
-                                                                toggleSelectOrder(
-                                                                    o.id
-                                                                )
-                                                            }
-                                                            className="
-                                                                h-3.5
-                                                                w-3.5
-                                                                cursor-pointer
-                                                                accent-blue-600
-                                                            "
-                                                        />
-
-                                                    </td>
-
-                                                )}
-
-
-                                                {/* NUMBER */}
-
-                                                <td
-                                                    className="
-                                                        px-3 py-3
-                                                        text-slate-400
-                                                    "
+                                            return (
+                                                <tr
+                                                    key={order.id}
+                                                    className={`transition-colors ${
+                                                        isSelected
+                                                            ? "bg-yellow-50"
+                                                            : index % 2 === 0
+                                                            ? "bg-white"
+                                                            : "bg-gray-50"
+                                                    } hover:bg-blue-50`}
                                                 >
-                                                    {i + 1}
-                                                </td>
-
-
-                                                {/* ORDER ID */}
-
-                                                <td className="px-3 py-3">
-
-                                                    <span
-                                                        className="
-                                                            font-bold
-                                                            text-slate-800
-                                                            transition-colors
-                                                            duration-200
-                                                            group-hover:text-blue-600
-                                                        "
-                                                    >
-                                                        {o.order_id}
-                                                    </span>
-
-                                                </td>
-
-
-                                                {/* PARTY */}
-
-                                                {(user?.role === "ADMIN" ||
-                                                    user?.role === "CRM") && (
-
-                                                    <td
-                                                        className="
-                                                            max-w-[180px]
-                                                            truncate
-                                                            px-3 py-3
-                                                            font-medium
-                                                            text-slate-600
-                                                            transition-colors
-                                                            group-hover:text-slate-800
-                                                        "
-                                                    >
-                                                        {o.ss_name || "—"}
-                                                    </td>
-
-                                                )}
-
-
-                                                {/* STATUS */}
-
-                                                <td className="px-3 py-3">
-
-                                                    <span
-                                                        className={`
-                                                            inline-flex
-                                                            items-center
-                                                            rounded-full
-                                                            border
-                                                            px-2.5 py-1
-                                                            text-[10px]
-                                                            font-bold
-                                                            transition-all
-                                                            duration-200
-                                                            group-hover:scale-105
-                                                            ${getStatusStyle(
-                                                                o.status
-                                                            )}
-                                                        `}
-                                                    >
-
-                                                        <span
-                                                            className={`
-                                                                mr-1.5
-                                                                h-1.5
-                                                                w-1.5
-                                                                rounded-full
-                                                                ${
-                                                                    o.status ===
-                                                                    "APPROVED"
-                                                                        ? "bg-emerald-500"
-                                                                        : o.status ===
-                                                                          "REJECTED"
-                                                                        ? "bg-red-500"
-                                                                        : o.status ===
-                                                                          "HOLD"
-                                                                        ? "bg-slate-500"
-                                                                        : "bg-amber-500"
+                                                    {isAdmin && (
+                                                        <td className="border border-gray-200 px-2 py-1">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={isSelected}
+                                                                onChange={() =>
+                                                                    toggleSelectOrder(
+                                                                        order.id
+                                                                    )
                                                                 }
-                                                            `}
-                                                        />
-
-                                                        {o.status}
-
-                                                    </span>
-
-                                                </td>
-
-
-                                                {/* DATE */}
-
-                                                <td
-                                                    className="
-                                                        px-3 py-3
-                                                        text-slate-500
-                                                    "
-                                                >
-
-                                                    <span
-                                                        className="
-                                                            inline-flex
-                                                            items-center
-                                                            gap-1.5
-                                                        "
-                                                    >
-
-                                                        <FaCalendarAlt
-                                                            className="
-                                                                text-[9px]
-                                                                text-slate-300
-                                                            "
-                                                        />
-
-                                                        {new Date(
-                                                            o.created_at
-                                                        ).toLocaleDateString(
-                                                            "en-IN"
-                                                        )}
-
-                                                    </span>
-
-                                                </td>
-
-
-                                                {/* TIME */}
-
-                                                <td
-                                                    className="
-                                                        px-3 py-3
-                                                        text-slate-500
-                                                    "
-                                                >
-
-                                                    {new Date(
-                                                        o.created_at
-                                                    ).toLocaleTimeString(
-                                                        "en-IN",
-                                                        {
-                                                            hour: "2-digit",
-                                                            minute: "2-digit",
-                                                            hour12: true,
-                                                        }
+                                                                className="w-3.5 h-3.5 cursor-pointer accent-blue-600"
+                                                                aria-label={`Select order ${order.order_id}`}
+                                                            />
+                                                        </td>
                                                     )}
 
-                                                </td>
+                                                    <td className="border border-gray-200 px-2 py-1 text-gray-500">
+                                                        {index + 1}
+                                                    </td>
 
+                                                    <td className="border border-gray-200 px-3 py-1 font-semibold text-gray-800">
+                                                        {order.order_id}
+                                                    </td>
 
-                                                {/* OPEN */}
+                                                    {isPartyVisible && (
+                                                        <td className="border border-gray-200 px-3 py-1 text-gray-700">
+                                                            {order.ss_name || "-"}
+                                                        </td>
+                                                    )}
 
-                                                <td className="px-3 py-3">
+                                                    <td className="border border-gray-200 px-3 py-1">
+                                                        <span
+                                                            className={`inline-flex items-center px-2 py-1 rounded border text-[10px] font-semibold ${statusStyle}`}
+                                                        >
+                                                            {order.status || "-"}
+                                                        </span>
+                                                    </td>
 
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            navigate(
-                                                                `/orders-tracking/${o.order_id}`
-                                                            )
-                                                        }
-                                                        className="
-                                                            group/open
-                                                            inline-flex
-                                                            items-center
-                                                            gap-1.5
-                                                            rounded-lg
-                                                            bg-blue-50
-                                                            px-2.5 py-1.5
-                                                            text-[10px]
-                                                            font-bold
-                                                            text-blue-600
-                                                            transition-all
-                                                            duration-200
-                                                            hover:-translate-y-0.5
-                                                            hover:bg-blue-600
-                                                            hover:text-white
-                                                            hover:shadow-md
-                                                            active:scale-95
-                                                        "
-                                                    >
+                                                    <td className="border border-gray-200 px-3 py-1 whitespace-nowrap text-gray-600">
+                                                        <FaCalendarAlt className="inline mr-1 text-gray-400" />
 
-                                                        Open
+                                                        {formatDate(
+                                                            order.created_at
+                                                        )}
+                                                    </td>
 
-                                                        <FaChevronRight
-                                                            className="
-                                                                text-[8px]
-                                                                transition-transform
-                                                                duration-200
-                                                                group-hover/open:translate-x-0.5
-                                                            "
-                                                        />
+                                                    <td className="border border-gray-200 px-3 py-1 whitespace-nowrap text-gray-600">
+                                                        {formatTime(
+                                                            order.created_at
+                                                        )}
+                                                    </td>
 
-                                                    </button>
-
-                                                </td>
-
-                                            </tr>
-
-                                        ))
-
+                                                    <td className="border border-gray-200 px-3 py-1">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                navigate(
+                                                                    `/orders-tracking/${order.order_id}`
+                                                                )
+                                                            }
+                                                            className="px-2.5 py-1 rounded border border-blue-200 bg-blue-50 text-blue-700 text-[11px] font-semibold hover:bg-blue-100 transition"
+                                                        >
+                                                            Open
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })
                                     )}
-
                                 </tbody>
-
                             </table>
-
                         </div>
 
+                        {/* ----------------------------------
+                            TABLE FOOTER
+                        ---------------------------------- */}
 
-                        {/* =================================================
-                            FOOTER
-                        ================================================= */}
-
-                        <div
-                            className="
-                                flex
-                                min-h-11
-                                items-center
-                                justify-between
-                                gap-3
-                                border-t
-                                border-slate-100
-                                bg-slate-50/70
-                                px-3 py-2
-                            "
-                        >
-
-                            <p
-                                className="
-                                    text-[10px]
-                                    text-slate-400
-                                "
-                            >
-
+                        <div className="min-h-10 px-3 py-1 flex flex-wrap items-center justify-between gap-2 bg-gray-50 border-t border-gray-300">
+                            <p className="text-[11px] text-gray-600">
                                 Showing{" "}
-
-                                <b className="text-slate-600">
+                                <strong className="text-gray-800">
                                     {filteredOrders.length}
-                                </b>{" "}
-
+                                </strong>{" "}
                                 orders
-
                             </p>
 
+                            {isAdmin && (
+                                <div className="flex items-center gap-2">
+                                    {selectedOrders.length > 0 && (
+                                        <span className="text-[10px] text-gray-600">
+                                            {selectedOrders.length} selected
+                                        </span>
+                                    )}
 
-                            {user?.role === "ADMIN" && (
-
-                                <button
-                                    disabled={
-                                        selectedOrders.length === 0
-                                    }
-                                    onClick={handleDelete}
-                                    className={`
-                                        rounded-lg
-                                        px-3 py-1.5
-                                        text-[10px]
-                                        font-bold
-                                        transition-all
-                                        duration-200
-                                        ${
-                                            selectedOrders.length === 0
-                                                ? "cursor-not-allowed bg-slate-200 text-slate-400"
-                                                : "bg-red-500 text-white hover:-translate-y-0.5 hover:bg-red-600 hover:shadow-md active:scale-95"
+                                    <button
+                                        type="button"
+                                        disabled={
+                                            selectedOrders.length === 0 ||
+                                            isDeleting
                                         }
-                                    `}
-                                >
+                                        onClick={handleDelete}
+                                        className={`h-8 px-3 rounded-md text-[11px] font-semibold transition flex items-center gap-2 ${
+                                            selectedOrders.length === 0 ||
+                                            isDeleting
+                                                ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                                                : "bg-red-600 text-white hover:bg-red-700"
+                                        }`}
+                                    >
+                                        {isDeleting && (
+                                            <span className="w-3 h-3 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                                        )}
 
-                                    Delete
-
-                                    {selectedOrders.length > 0 &&
-                                        ` (${selectedOrders.length})`}
-
-                                </button>
-
+                                        {isDeleting
+                                            ? "Deleting..."
+                                            : `Permanent Delete (${selectedOrders.length})`}
+                                    </button>
+                                </div>
                             )}
-
                         </div>
+                    </section>
 
-                    </div>
-
-                </div>
-
-
-                {/* =================================================
-                    DESKTOP FILTER
-                ================================================= */}
-
-                <div
-                    className="
-                        col-span-2
-                        hidden
-                        md:block
-                    "
-                >
+                    {/* ----------------------------------
+                        DESKTOP FILTER
+                    ---------------------------------- */}
 
                     <TrackingFilter
-                        open={true}
-                        setOpen={() => {}}
+                        open={drawerOpen}
+                        setOpen={setDrawerOpen}
                         filters={tempFilters}
                         setFilters={setTempFilters}
-                        inline={true}
-                        onApply={() => {
-
-                            setAppliedFilters(
-                                tempFilters
-                            );
-
-                            refetch();
-
-                        }}
+                        onApply={handleApplyFilters}
+                        user={user}
                     />
-
                 </div>
-
             </div>
-
-
-            {/* =================================================
-                MOBILE FILTER DRAWER
-            ================================================= */}
-
-            <TrackingFilter
-                open={drawerOpen}
-                setOpen={setDrawerOpen}
-                filters={tempFilters}
-                setFilters={setTempFilters}
-                onApply={() => {
-
-                    setAppliedFilters(
-                        tempFilters
-                    );
-
-                    refetch();
-
-                    setDrawerOpen(false);
-
-                }}
-            />
-
-
-            {/* =================================================
-                ANIMATION KEYFRAMES
-            ================================================= */}
-
-            <style>
-                {`
-                    @keyframes rowIn {
-                        from {
-                            opacity: 0;
-                            transform: translateY(6px);
-                        }
-
-                        to {
-                            opacity: 1;
-                            transform: translateY(0);
-                        }
-                    }
-
-                    @keyframes fadeIn {
-                        from {
-                            opacity: 0;
-                            transform: translateY(5px);
-                        }
-
-                        to {
-                            opacity: 1;
-                            transform: translateY(0);
-                        }
-                    }
-
-                    @media (prefers-reduced-motion: reduce) {
-                        *,
-                        *::before,
-                        *::after {
-                            animation-duration: 0.01ms !important;
-                            animation-iteration-count: 1 !important;
-                            transition-duration: 0.01ms !important;
-                        }
-                    }
-                `}
-            </style>
-
         </div>
     );
 };
-
 
 export default TrackingOrdersPage;
