@@ -1,0 +1,11 @@
+MAKPOWER ENTERPRISE DASHBOARD UPDATE
+
+- Preserves the Light/Dark theme switch and saved theme preference.
+- Fixes DispatchesPage pageRows reference and keeps the API page rows in the table.
+- Adds page navigation to dispatches, alerts, sync history, revisions, parties, products and analytics.
+- Uses the backend's paginated {count, next, previous, results} response.
+- Overview now makes one request to dashboard/overview; that endpoint returns KPIs, daily trend and recent dispatches. Analytics uses the compatibility report endpoint so period, SS, party and product columns are populated.
+- Existing routes and Owner/CRM navigation are retained.
+
+Replace only frontend/src/enterpriseDashboard with this folder.
+Backend pagination must be updated at the same time; see the matching optimized backend package.
