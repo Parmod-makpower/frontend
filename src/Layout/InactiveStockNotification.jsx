@@ -25,7 +25,6 @@ import { useInactiveProducts } from "../hooks/useProducts";
 ========================================================= */
 
 const THRESHOLD = 100;
-const POLL_TIME = 30000;
 
 const ALERTS_KEY = "inactive_stock_notifications_v5";
 const SNAPSHOT_KEY = "inactive_stock_snapshot_v5";
@@ -305,18 +304,10 @@ export default function InactiveStockNotification({
   }, [products, syncAlerts]);
 
   /* =======================================================
-     AUTO REFRESH
+     NO AUTOMATIC POLLING
+     Data loads through React Query when the component/query
+     is first used. User can refresh manually from the bell.
   ======================================================= */
-
-  useEffect(() => {
-    if (typeof refetch !== "function") return;
-
-    const timer = setInterval(() => {
-      refetch();
-    }, POLL_TIME);
-
-    return () => clearInterval(timer);
-  }, [refetch]);
 
   /* =======================================================
      CROSS TAB SYNC
@@ -454,6 +445,7 @@ export default function InactiveStockNotification({
      REFRESH
   ======================================================= */
 
+  // Manual refresh only. No timer/background polling is registered.
   const refresh = async () => {
     if (typeof refetch !== "function") return;
 
@@ -817,15 +809,6 @@ export default function InactiveStockNotification({
           }
         }
 
-        .stock-bell {
-          animation: bellRing 1.8s ease-in-out infinite;
-          transform-origin: 50% 10%;
-        }
-
-        .stock-ring {
-          animation: pulseRing 1.5s ease-out infinite;
-        }
-
         .stock-dropdown {
           animation: dropdownIn 170ms cubic-bezier(.2,.8,.2,1);
         }
@@ -835,8 +818,6 @@ export default function InactiveStockNotification({
         }
 
         @media (prefers-reduced-motion: reduce) {
-          .stock-bell,
-          .stock-ring,
           .stock-dropdown,
           .alert-card {
             animation: none !important;
@@ -878,17 +859,8 @@ export default function InactiveStockNotification({
             }
           `}
         >
-          {unread.length > 0 && (
-            <span className="stock-ring pointer-events-none absolute inset-0 rounded-2xl border border-red-400/50" />
-          )}
-
           <FiBell
             size={19}
-            className={
-              unread.length
-                ? "stock-bell"
-                : ""
-            }
           />
 
           {unread.length > 0 && (
@@ -924,8 +896,7 @@ export default function InactiveStockNotification({
               border
               border-slate-200
               bg-white/95
-              shadow-[0_25px_70px_rgba(15,23,42,.20)]
-              backdrop-blur-xl
+              shadow-lg
               sm:absolute
               sm:right-0
               sm:top-[calc(100%+10px)]
@@ -934,12 +905,11 @@ export default function InactiveStockNotification({
           >
             {/* HEADER */}
 
-            <div className="relative overflow-hidden border-b border-slate-100 bg-gradient-to-br from-red-50 via-white to-orange-50 px-4 py-4">
-              <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-red-200/30 blur-2xl" />
+            <div className="border-b border-slate-100 bg-slate-50 px-4 py-3">
 
               <div className="relative flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-lg shadow-red-200">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-100 text-red-600">
                     <FiZap
                       size={18}
                       fill="currentColor"
@@ -1121,7 +1091,7 @@ export default function InactiveStockNotification({
             {/* FOOTER */}
 
             {alerts.length > 0 && (
-              <div className="border-t border-slate-100 bg-gradient-to-r from-slate-50 to-white p-2.5">
+              <div className="border-t border-slate-100 bg-slate-50 p-2.5">
                 <button
                   type="button"
                   onClick={() => {
