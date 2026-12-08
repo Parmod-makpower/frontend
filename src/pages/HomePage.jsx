@@ -923,7 +923,7 @@ export default function HomePage() {
               <Slider {...sliderSettings}>
                 <div>
                   <img
-                    src="https://makpowerindia.com/cdn/shop/files/f7arm7foserysccse9fa.webp?v=1742894610&width=2000"
+                    src="https://res.cloudinary.com/djyr368zj/image/upload/v1796749380/onkpfgnxy4eaikhbxca4.webp"
                     alt="MAKPOWER Banner 1"
                     className="
                       block
@@ -940,7 +940,7 @@ export default function HomePage() {
 
                 <div>
                   <img
-                    src="https://makpowerindia.com/cdn/shop/files/krxntlvftutoe0p5tsjd.webp?v=1744890344&width=2000"
+                    src="https://res.cloudinary.com/djyr368zj/image/upload/v1796749384/eeq6gzks03nosbuplnoi.webp"
                     alt="MAKPOWER Banner 2"
                     className="
                       block
@@ -957,7 +957,7 @@ export default function HomePage() {
 
                 <div>
                   <img
-                    src="https://makpowerindia.com/cdn/shop/files/irii2fisadlfkmal0hpn.webp?v=1753181679&width=2000"
+                    src="https://res.cloudinary.com/djyr368zj/image/upload/v1796749389/jdiomvyykmmec1hiefka.webp"
                     alt="MAKPOWER Banner 3"
                     className="
                       block
