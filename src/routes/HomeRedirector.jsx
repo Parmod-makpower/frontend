@@ -21,7 +21,11 @@ export default function HomeRedirector() {
     return <Navigate to="/home" replace />;
   } else if (role === "asm") {
     return <Navigate to="/home" replace />;
-  }else if (role === "hr") {
+  } else if (role === "emp") {
+    return <Navigate to="/documents" replace />;
+  }else if (role === "dlr") {
+    return <Navigate to="/home" replace />;
+  } else if (role === "hr") {
     return <Navigate to="/remarks" replace />;
   }  else {
     return <div className="p-4 text-red-600"> (Unauthorized User)</div>;

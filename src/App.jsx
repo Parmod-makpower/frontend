@@ -490,6 +490,7 @@ const PriceHistoryPage = lazy(() => import("./pages/ADMIN/PriceHistoryPage"));
 const CRMNewOrderPage = lazy(() => import("./pages/CRM/CRMNewOrderPage"));
 const OrderRecordsPage = lazy(() => import("./pages/OrderRecords/OrderRecordsPage"));
 const EnterpriseDashboard = lazy(() => import("./enterpriseDashboard"));
+const DocumentsModule = lazy(() => import("./documents"));
 export default function App() {
   useEffect(() => {
     // Pinch zoom रोकने के लिए
@@ -531,7 +532,7 @@ export default function App() {
       <Routes>
 
 
-
+ <Route path="/documents/*" element={<ProtectedRoute><DocumentsModule /></ProtectedRoute>} />
          <Route
   path="/enterprise/*"
   element={
