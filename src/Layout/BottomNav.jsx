@@ -7,9 +7,12 @@ import {
   FaBox,
   FaUsers,
   FaHistory,
+  FaCamera,
+  FaLayerGroup,
 } from "react-icons/fa";
 import { useAuth } from "../context/AuthContext";
 import { useEffect, useState } from "react";
+import { FaPhotoFilm } from "react-icons/fa6";
 
 export default function BottomNav() {
   const { user } = useAuth();
@@ -81,6 +84,11 @@ export default function BottomNav() {
        { path: "/user-schemes", icon: <FaGift />, label: "Schemes" },
       { path: "/remarks", icon: <FaBox />, label: "Orders" },
        { path: "/all-categories", icon: <FaBox />, label: "Category" },
+    ],
+    EMP: [
+      { path: "/documents", icon: <FaLayerGroup />, label: "Overview" },
+       { path: "/documents/upload", icon: <FaCamera />, label: "Camera" },
+       { path: "/documents/list", icon: <FaPhotoFilm />, label: "Galary" },
     ],
     ADMIN: [
       { path: "/schemes", icon: <FaGift />, label: "Schemes" },

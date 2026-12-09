@@ -1172,7 +1172,7 @@ export default function HomePage() {
                       sm:text-[15px]
                     "
                   >
-                    Top Selling Products ...
+                    Top Selling Products
                   </h2>
                 </div>
               </div>

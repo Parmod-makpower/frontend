@@ -1,23 +1,623 @@
-import { useEffect,useState } from 'react';
-import { useNavigate,useParams } from 'react-router-dom';
-import { ArrowLeft,Archive,ArchiveRestore,Clock3,Download,FileText,History,Image as ImageIcon,RefreshCw,ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Archive,
+  ArchiveRestore,
+  Clock3,
+  Download,
+  FileText,
+  History,
+  Image as ImageIcon,
+  RefreshCw,
+  ShieldCheck,
+  Maximize2,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import { documentsApi } from '../api/documentsApi';
 import { useDocumentDashboard } from '../hooks/useDocuments';
-import { preparePage,putToR2 } from '../utils/imageTools';
-const nice=s=>({SALES:'Sales',PURCHASE:'Purchase',REWORK:'Rework',REJECTION:'Rejection',RETURN:'Return',OTHER:'Other'}[s]||s);
-export default function DocumentDetailPage(){const {id}=useParams();const nav=useNavigate();const {data:capabilities}=useDocumentDashboard();const canArchive=!!(capabilities?.is_admin||capabilities?.is_account_member);const [doc,setDoc]=useState(null);const [urls,setUrls]=useState({});const [selected,setSelected]=useState(null);const [history,setHistory]=useState([]);const [audit,setAudit]=useState([]);const [replaceOpen,setReplaceOpen]=useState(false);const [reason,setReason]=useState('');const [busy,setBusy]=useState(false);
- async function load(){try{const d=await documentsApi.detail(id);setDoc(d);const pairs=await Promise.all((d.pages||[]).filter(p=>p.is_uploaded).map(async p=>[p.id,await documentsApi.viewUrls(p.id)]));setUrls(Object.fromEntries(pairs));if(!selected&&d.pages?.length)setSelected(d.pages.find(p=>p.is_uploaded)?.id||null);const [h,a]=await Promise.all([Promise.all((d.pages||[]).filter(p=>p.is_uploaded).map(p=>documentsApi.history(p.id).then(x=>({page:p.id,items:x.results||x})))),documentsApi.audit(id)]);setHistory(h);setAudit(a.results||a)}catch(e){toast.error(e.response?.data?.detail||'Unable to open document')}}
- useEffect(()=>{load()},[id]);
- async function replace(){if(!reason.trim())return toast.error('Enter replacement reason');const fileInput=document.getElementById('doc-replace-file');const file=fileInput?.files?.[0];if(!file)return toast.error('Select a replacement photo');setBusy(true);try{const image=await preparePage(file);const session=await documentsApi.replaceUrl(selected);await putToR2(session.uploads.webp,image.webp);const keys={webp:session.uploads.webp.key};await documentsApi.replaceConfirm(selected,{upload_session_id:session.upload_session_id,keys,reason});toast.success('Page replaced. Previous version is preserved.');setReplaceOpen(false);setReason('');await load()}catch(e){toast.error(e.response?.data?.detail||e.message||'Replacement failed')}finally{setBusy(false)}}
- async function archive(){try{if(doc.status==='ARCHIVED')await documentsApi.restore(id);else await documentsApi.archive(id);toast.success('Document status updated');await load()}catch(e){toast.error(e.response?.data?.detail||'Action not permitted')}}
- if(!doc)return <div className="doc-empty">Loading document…</div>;const pages=doc.pages||[];const active=pages.find(p=>p.id===selected);const current=urls[selected];const selectedHistory=history.find(h=>h.page===selected)?.items||[];
- return <><div className="doc-detail-back"><button className="doc-quiet-btn" onClick={()=>nav('/documents/list')}><ArrowLeft size={16}/> Back to documents</button><div className="doc-detail-actions"><button className="doc-quiet-btn" onClick={load}><RefreshCw size={15}/> Refresh</button>{canArchive&&<button className="doc-quiet-btn" onClick={archive}>{doc.status==='ARCHIVED'?<ArchiveRestore size={15}/>:<Archive size={15}/>} {doc.status==='ARCHIVED'?'Restore':'Archive'}</button>}</div></div>
- <div className="doc-page-head"><div><div className="doc-eyebrow">DOCUMENT RECORD · #{doc.id}</div><h1>{nice(doc.team)} bill</h1><p>Uploaded by {doc.uploaded_by_name||'Employee'} · {new Date(doc.created_at).toLocaleString('en-IN')}</p></div><span className={`doc-status large ${doc.status.toLowerCase()}`}>{doc.status}</span></div>
- <div className="doc-viewer-layout"><section className="doc-card doc-viewer"><div className="doc-card-head"><div><h2>Document pages</h2><p>{pages.filter(p=>p.is_uploaded).length} of {doc.page_count} pages uploaded</p></div><span className="doc-step">{pages.length} PAGES</span></div><div className="doc-viewer-image">{current?<img src={current.webp_url || current.original_url} alt="Selected document page"/>:<div className="doc-empty"><ImageIcon size={30}/><span>Page preview unavailable</span></div>}</div><div className="doc-thumbs">{pages.map(p=><button key={p.id} className={selected===p.id?'selected':''} onClick={()=>setSelected(p.id)}><span>{p.page_number}</span>{urls[p.id]?.thumbnail_url || urls[p.id]?.webp_url?<img src={urls[p.id].thumbnail_url || urls[p.id].webp_url} alt={`Page ${p.page_number}`}/>:<i><FileText size={18}/></i>}</button>)}</div><div className="doc-viewer-bottom">{active&&<span>Page {active.page_number} · {active.original_size?`${(active.original_size/1024/1024).toFixed(2)} MB`:''}</span>}{active&&current&&<a href={current.webp_url || current.original_url} target="_blank" rel="noreferrer"><Download size={15}/> Open image</a>}</div></section>
- <aside className="doc-detail-side"><div className="doc-card"><h3>Document information</h3><div className="doc-info-row"><span>Document ID</span><b>DOC-{String(doc.id).padStart(5,'0')}</b></div><div className="doc-info-row"><span>Department</span><b>{nice(doc.team)}</b></div><div className="doc-info-row"><span>Bill date</span><b>{doc.document_date||'—'}</b></div><div className="doc-info-row"><span>Pages</span><b>{doc.page_count}</b></div><div className="doc-info-row"><span>Uploaded by</span><b>{doc.uploaded_by_name||'—'}</b></div><div className="doc-info-row"><span>Created</span><b>{new Date(doc.created_at).toLocaleDateString('en-IN')}</b></div></div>
- <div className="doc-card"><div className="doc-card-head"><h3><History size={16}/> Page version history</h3></div>{selectedHistory.length?selectedHistory.map(v=><div className="doc-history-row" key={v.id}><div><b>Version {v.version_number}</b><span>{v.replacement_reason||'Previous image'}</span></div><small>{new Date(v.created_at).toLocaleDateString('en-IN')}</small></div>):<div className="doc-small-empty"><Clock3 size={17}/> No previous versions for this page.</div>}{active&&doc.status==='ACTIVE'&&active.can_replace&&<button className="doc-outline-full" onClick={()=>setReplaceOpen(true)}>Replace selected page</button>}</div>
- <div className="doc-card"><h3><ShieldCheck size={16}/> Activity log</h3>{audit.slice(0,6).map(a=><div className="doc-audit-row" key={a.id}><b>{a.action.replaceAll('_',' ')}</b><span>{new Date(a.created_at).toLocaleString('en-IN')}</span></div>)}</div></aside></div>
- {replaceOpen&&<div className="doc-modal-backdrop"><div className="doc-modal"><button className="doc-modal-close" onClick={()=>setReplaceOpen(false)}>×</button><div className="doc-eyebrow">IMAGE VERSION UPDATE</div><h2>Replace page {active?.page_number}</h2><p>The current image will be preserved in version history.</p><label className="doc-field">Replacement reason<textarea rows="3" value={reason} onChange={e=>setReason(e.target.value)} placeholder="Why does this page need replacement?"/></label><label className="doc-field">New page photo<input id="doc-replace-file" type="file" accept="image/*" capture="environment"/></label><div className="doc-modal-actions"><button className="doc-quiet-btn" onClick={()=>setReplaceOpen(false)}>Cancel</button><button className="doc-primary" disabled={busy} onClick={replace}>{busy?'Uploading…':'Upload replacement'}</button></div></div></div>}
- </>;
+import { preparePage, putToR2 } from '../utils/imageTools';
+
+const nice = (s) =>
+  ({
+    SALES: 'Sales',
+    PURCHASE: 'Purchase',
+    REWORK: 'Rework',
+    REJECTION: 'Rejection',
+    RETURN: 'Return',
+    OTHER: 'Other',
+  }[s] || s);
+
+const statusBadge = (status) => {
+  switch (status) {
+    case 'ACTIVE':
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200/80';
+    case 'DRAFT':
+      return 'bg-amber-50 text-amber-700 border-amber-200/80';
+    case 'ARCHIVED':
+      return 'bg-slate-100 text-slate-600 border-slate-200/80';
+    default:
+      return 'bg-slate-100 text-slate-600 border-slate-200/80';
+  }
+};
+
+export default function DocumentDetailPage() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const { data: capabilities } = useDocumentDashboard();
+  const canArchive = !!(capabilities?.is_admin || capabilities?.is_account_member);
+
+  const [doc, setDoc] = useState(null);
+  const [urls, setUrls] = useState({});
+  const [selected, setSelected] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [audit, setAudit] = useState([]);
+  const [replaceOpen, setReplaceOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+
+  async function load() {
+    try {
+      const d = await documentsApi.detail(id);
+      setDoc(d);
+      const pairs = await Promise.all(
+        (d.pages || [])
+          .filter((p) => p.is_uploaded)
+          .map(async (p) => [p.id, await documentsApi.viewUrls(p.id)])
+      );
+      setUrls(Object.fromEntries(pairs));
+      if (!selected && d.pages?.length) {
+        setSelected(d.pages.find((p) => p.is_uploaded)?.id || d.pages[0]?.id || null);
+      }
+      const [h, a] = await Promise.all([
+        Promise.all(
+          (d.pages || [])
+            .filter((p) => p.is_uploaded)
+            .map((p) =>
+              documentsApi.history(p.id).then((x) => ({ page: p.id, items: x.results || x }))
+            )
+        ),
+        documentsApi.audit(id),
+      ]);
+      setHistory(h);
+      setAudit(a.results || a);
+    } catch (e) {
+      toast.error(e.response?.data?.detail || 'Unable to open document');
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, [id]);
+
+  useEffect(() => {
+    setZoomed(false);
+  }, [selected, lightboxOpen]);
+
+  async function replace() {
+    if (!reason.trim()) return toast.error('Enter replacement reason');
+    const fileInput = document.getElementById('doc-replace-file');
+    const file = fileInput?.files?.[0];
+    if (!file) return toast.error('Select a replacement photo');
+    setBusy(true);
+    try {
+      const image = await preparePage(file);
+      const session = await documentsApi.replaceUrl(selected);
+      await putToR2(session.uploads.webp, image.webp);
+      const keys = { webp: session.uploads.webp.key };
+      await documentsApi.replaceConfirm(selected, {
+        upload_session_id: session.upload_session_id,
+        keys,
+        reason,
+      });
+      toast.success('Page replaced. Previous version preserved.');
+      setReplaceOpen(false);
+      setReason('');
+      await load();
+    } catch (e) {
+      toast.error(e.response?.data?.detail || e.message || 'Replacement failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function archive() {
+    try {
+      if (doc.status === 'ARCHIVED') await documentsApi.restore(id);
+      else await documentsApi.archive(id);
+      toast.success('Document status updated');
+      await load();
+    } catch (e) {
+      toast.error(e.response?.data?.detail || 'Action not permitted');
+    }
+  }
+
+  if (!doc) {
+    return (
+      <div className="py-20 flex flex-col items-center justify-center gap-2 text-slate-500 text-xs font-medium">
+        <RefreshCw className="w-5 h-5 animate-spin text-blue-600" />
+        <span>Loading document…</span>
+      </div>
+    );
+  }
+
+  const pages = doc.pages || [];
+  const activeIdx = pages.findIndex((p) => p.id === selected);
+  const active = activeIdx >= 0 ? pages[activeIdx] : null;
+  const current = urls[selected];
+  const selectedHistory = history.find((h) => h.page === selected)?.items || [];
+
+  function goPrevPage() {
+    if (activeIdx > 0) setSelected(pages[activeIdx - 1].id);
+  }
+
+  function goNextPage() {
+    if (activeIdx >= 0 && activeIdx < pages.length - 1) setSelected(pages[activeIdx + 1].id);
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* FULLSCREEN PHOTO GALLERY LIGHTBOX */}
+      {lightboxOpen && current && (
+        <div className="fixed inset-0 z-99 bg-black flex flex-col justify-between select-none">
+          <div className="pt-safe px-4 py-3 flex items-center justify-between bg-gradient-to-b from-black/85 to-transparent z-10 text-white">
+            <button
+              onClick={() => setLightboxOpen(false)}
+              className="tap-feedback w-9 h-9 rounded-full bg-white/15 flex items-center justify-center"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="text-center">
+              <div className="text-xs font-semibold">
+                DOC-{String(doc.id).padStart(5, '0')} · Page {active?.page_number} of {pages.length}
+              </div>
+              <div className="text-[10px] text-white/70">{nice(doc.team)} Bill</div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setZoomed(!zoomed)}
+                className="tap-feedback w-9 h-9 rounded-full bg-white/15 flex items-center justify-center"
+                title={zoomed ? 'Zoom out' : 'Zoom in'}
+              >
+                {zoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
+              </button>
+              <a
+                href={current.webp_url || current.original_url}
+                target="_blank"
+                rel="noreferrer"
+                className="tap-feedback w-9 h-9 rounded-full bg-white/15 flex items-center justify-center text-white"
+                title="Download / Open Original"
+              >
+                <Download className="w-4 h-4" />
+              </a>
+            </div>
+          </div>
+
+          <div
+            onDoubleClick={() => setZoomed(!zoomed)}
+            className="relative flex-1 flex items-center justify-center overflow-auto p-2"
+          >
+            <img
+              src={current.webp_url || current.original_url}
+              alt={`Page ${active?.page_number}`}
+              className={`transition-transform duration-200 ${
+                zoomed ? 'scale-150 cursor-zoom-out' : 'max-w-full max-h-full object-contain cursor-zoom-in'
+              }`}
+            />
+
+            {activeIdx > 0 && (
+              <button
+                onClick={goPrevPage}
+                className="tap-feedback fixed left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 border border-white/20 text-white flex items-center justify-center"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+            {activeIdx < pages.length - 1 && (
+              <button
+                onClick={goNextPage}
+                className="tap-feedback fixed right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 border border-white/20 text-white flex items-center justify-center"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+          </div>
+
+          <div className="pb-safe px-4 py-3 bg-gradient-to-t from-black via-black/90 to-transparent">
+            <div className="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar">
+              {pages.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => setSelected(p.id)}
+                  className={`tap-feedback relative w-11 h-14 rounded-lg overflow-hidden shrink-0 border-2 transition-all ${
+                    selected === p.id ? 'border-blue-400 scale-105' : 'border-transparent opacity-60'
+                  }`}
+                >
+                  {urls[p.id]?.thumbnail_url || urls[p.id]?.webp_url ? (
+                    <img
+                      src={urls[p.id].thumbnail_url || urls[p.id].webp_url}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-slate-800 flex items-center justify-center text-white text-[10px]">
+                      {p.page_number}
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Top Navigation & Actions */}
+      <div className="flex items-center justify-between gap-2">
+        <button
+          onClick={() => nav('/documents/list')}
+          className="tap-feedback inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200/90 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Gallery</span>
+        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={load}
+            className="tap-feedback inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200/90 text-xs font-medium text-slate-600 hover:bg-slate-50"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+          {canArchive && (
+            <button
+              onClick={archive}
+              className="tap-feedback inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200/90 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              {doc.status === 'ARCHIVED' ? (
+                <>
+                  <ArchiveRestore className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Restore</span>
+                </>
+              ) : (
+                <>
+                  <Archive className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Archive</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Document Title Header */}
+      <div className="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">
+              DOC-{String(doc.id).padStart(5, '0')}
+            </span>
+            <span
+              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusBadge(
+                doc.status
+              )}`}
+            >
+              {doc.status}
+            </span>
+          </div>
+          <h1 className="text-lg sm:text-xl font-semibold text-slate-900 mt-1.5">
+            {nice(doc.team)} Bill
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Uploaded by <span className="font-medium text-slate-700">{doc.uploaded_by_name || 'Employee'}</span> ·{' '}
+            {new Date(doc.created_at).toLocaleString('en-IN')}
+          </p>
+        </div>
+
+        {current && (
+          <button
+            onClick={() => setLightboxOpen(true)}
+            className="tap-feedback inline-flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium px-3.5 py-2 rounded-lg"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+            <span>Fullscreen View</span>
+          </button>
+        )}
+      </div>
+
+      {/* Main Viewer + Details Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Left: Photo Viewer */}
+        <section className="lg:col-span-8 bg-white border border-slate-200/80 rounded-xl p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">Document Pages</h2>
+              <p className="text-xs text-slate-500">
+                {pages.filter((p) => p.is_uploaded).length} of {doc.page_count} pages uploaded · Tap photo for fullscreen
+              </p>
+            </div>
+            <span className="text-xs font-medium text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md shrink-0">
+              {active ? `Page ${active.page_number} / ${pages.length}` : `${pages.length} Pages`}
+            </span>
+          </div>
+
+          <div className="relative rounded-xl bg-slate-950 min-h-[300px] sm:min-h-[460px] flex items-center justify-center overflow-hidden group">
+            {current ? (
+              <>
+                <img
+                  onClick={() => setLightboxOpen(true)}
+                  src={current.webp_url || current.original_url}
+                  alt="Selected document page"
+                  className="max-w-full max-h-[600px] object-contain cursor-zoom-in"
+                />
+
+                {activeIdx > 0 && (
+                  <button
+                    onClick={goPrevPage}
+                    aria-label="Previous page"
+                    className="tap-feedback absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center backdrop-blur-xs"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                )}
+                {activeIdx < pages.length - 1 && (
+                  <button
+                    onClick={goNextPage}
+                    aria-label="Next page"
+                    className="tap-feedback absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center backdrop-blur-xs"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                )}
+
+                <button
+                  onClick={() => setLightboxOpen(true)}
+                  className="tap-feedback absolute bottom-3 right-3 bg-black/65 hover:bg-black/85 text-white text-[11px] font-medium px-3 py-1.5 rounded-full backdrop-blur-xs flex items-center gap-1.5"
+                >
+                  <Maximize2 className="w-3 h-3" />
+                  <span>Tap to Zoom</span>
+                </button>
+              </>
+            ) : (
+              <div className="flex flex-col items-center gap-2 text-slate-400 text-xs">
+                <ImageIcon className="w-7 h-7" />
+                <span>Page preview unavailable</span>
+              </div>
+            )}
+          </div>
+
+          {/* Horizontal Thumbnail Strip */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+            {pages.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => setSelected(p.id)}
+                className={`tap-feedback relative w-14 h-18 rounded-lg overflow-hidden shrink-0 border-2 transition-all bg-slate-100 ${
+                  selected === p.id
+                    ? 'border-blue-600 ring-2 ring-blue-600/15'
+                    : 'border-slate-200 opacity-75 hover:opacity-100'
+                }`}
+              >
+                <span className="absolute top-1 left-1 bg-slate-900/75 text-white text-[10px] font-medium px-1.5 rounded z-10">
+                  {p.page_number}
+                </span>
+                {urls[p.id]?.thumbnail_url || urls[p.id]?.webp_url ? (
+                  <img
+                    src={urls[p.id].thumbnail_url || urls[p.id].webp_url}
+                    alt={`Page ${p.page_number}`}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-slate-400">
+                    <FileText className="w-4 h-4" />
+                  </div>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* Bottom Bar */}
+          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <div>
+              {active && (
+                <span>
+                  Page {active.page_number}
+                  {active.original_size ? ` · ${(active.original_size / 1024 / 1024).toFixed(2)} MB` : ''}
+                </span>
+              )}
+            </div>
+            {active && current && (
+              <a
+                href={current.webp_url || current.original_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-700 font-medium"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Open Full Image</span>
+              </a>
+            )}
+          </div>
+        </section>
+
+        {/* Right: Metadata, Page Version History & Audit Log */}
+        <aside className="lg:col-span-4 space-y-4">
+          <div className="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <h3 className="text-sm font-semibold text-slate-900 mb-2.5">Document Details</h3>
+            <div className="divide-y divide-slate-100 text-xs">
+              <div className="py-2 flex justify-between gap-2">
+                <span className="text-slate-500">Document ID</span>
+                <span className="font-semibold text-slate-800">
+                  DOC-{String(doc.id).padStart(5, '0')}
+                </span>
+              </div>
+              <div className="py-2 flex justify-between gap-2">
+                <span className="text-slate-500">Department</span>
+                <span className="font-medium text-slate-800">{nice(doc.team)}</span>
+              </div>
+              <div className="py-2 flex justify-between gap-2">
+                <span className="text-slate-500">Bill Date</span>
+                <span className="font-medium text-slate-800">{doc.document_date || '—'}</span>
+              </div>
+              <div className="py-2 flex justify-between gap-2">
+                <span className="text-slate-500">Total Pages</span>
+                <span className="font-medium text-slate-800">{doc.page_count}</span>
+              </div>
+              <div className="py-2 flex justify-between gap-2">
+                <span className="text-slate-500">Uploaded By</span>
+                <span className="font-medium text-slate-800">{doc.uploaded_by_name || '—'}</span>
+              </div>
+              <div className="py-2 flex justify-between gap-2">
+                <span className="text-slate-500">Created On</span>
+                <span className="font-medium text-slate-800">
+                  {new Date(doc.created_at).toLocaleDateString('en-IN')}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 mb-2.5">
+              <History className="w-4 h-4 text-blue-600" />
+              <h3>Page Version History</h3>
+            </div>
+
+            {selectedHistory.length ? (
+              <div className="divide-y divide-slate-100">
+                {selectedHistory.map((v) => (
+                  <div key={v.id} className="py-2 flex items-start justify-between gap-2 text-xs">
+                    <div>
+                      <div className="font-semibold text-slate-800">Version {v.version_number}</div>
+                      <div className="text-slate-500 mt-0.5">
+                        {v.replacement_reason || 'Previous image'}
+                      </div>
+                    </div>
+                    <span className="text-[11px] text-slate-400 shrink-0">
+                      {new Date(v.created_at).toLocaleDateString('en-IN')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-2.5 flex items-center gap-2 text-xs text-slate-500">
+                <Clock3 className="w-4 h-4 text-slate-400 shrink-0" />
+                <span>No previous versions for this page.</span>
+              </div>
+            )}
+
+            {active && doc.status === 'ACTIVE' && active.can_replace && (
+              <button
+                onClick={() => setReplaceOpen(true)}
+                className="tap-feedback mt-3 w-full py-2 px-3 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-50 text-blue-700 text-xs font-medium flex items-center justify-center gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Replace Selected Page</span>
+              </button>
+            )}
+          </div>
+
+          <div className="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 mb-2.5">
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              <h3>Activity Log</h3>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {audit.slice(0, 6).map((a) => (
+                <div key={a.id} className="py-2 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-slate-700 capitalize">
+                    {a.action.replaceAll('_', ' ').toLowerCase()}
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    {new Date(a.created_at).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {/* Replace Page Modal */}
+      {replaceOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-xl p-5 shadow-xl space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-600">
+                  Image Version Update
+                </span>
+                <h2 className="text-base font-semibold text-slate-900 mt-0.5">
+                  Replace Page {active?.page_number}
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  The current photo stays safely preserved in version history.
+                </p>
+              </div>
+              <button
+                onClick={() => setReplaceOpen(false)}
+                className="tap-feedback w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Replacement Reason
+                </label>
+                <textarea
+                  rows="3"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Why does this page need replacement?"
+                  className="w-full p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-blue-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  New Page Photo (Camera or Gallery)
+                </label>
+                <input
+                  id="doc-replace-file"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 flex items-center justify-end gap-2 pb-safe">
+              <button
+                onClick={() => setReplaceOpen(false)}
+                className="tap-feedback px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={busy}
+                onClick={replace}
+                className="tap-feedback px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium disabled:opacity-50"
+              >
+                {busy ? 'Uploading…' : 'Upload Replacement'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

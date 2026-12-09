@@ -532,7 +532,7 @@ export default function App() {
       <Routes>
 
 
- <Route path="/documents/*" element={<ProtectedRoute><DocumentsModule /></ProtectedRoute>} />
+ 
          <Route
   path="/enterprise/*"
   element={
@@ -618,6 +618,12 @@ export default function App() {
           <Route path="/crm/new-order" element={<ProtectedRoute allowedRoles={["CRM"]}> <CRMNewOrderPage /> </ProtectedRoute>} />
 
           <Route path="/order-records" element={<OrderRecordsPage />}/>
+
+
+
+
+          {/* EMP */}
+          <Route path="/documents/*" element={<ProtectedRoute><DocumentsModule /></ProtectedRoute>} />
           
         </Route>
 
