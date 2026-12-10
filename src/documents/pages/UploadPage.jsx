@@ -263,9 +263,9 @@ export default function UploadPage() {
       {/* FULLSCREEN NATIVE CAMERA OVERLAY */}
        <MobilePageHeader title = "Camera"/>
       {camera && (
-        <div className="fixed inset-0 z-50 bg-black flex flex-col justify-between select-none">
+        <div className="fixed inset-0 z-999 bg-black flex flex-col justify-between select-none">
           {/* Camera Top Bar */}
-          <div className="pt-safe px-4 py-3 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent z-10">
+          <div className="pt-safe px-4 py-3 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent z-99">
             <button
               type="button"
               onClick={stopCamera}

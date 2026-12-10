@@ -31,6 +31,7 @@ import {
   FaTools,
   FaBookOpen,
   FaUmbrellaBeach,
+  FaImage,
 } from "react-icons/fa";
 
 import {
@@ -147,6 +148,8 @@ export default function Navbar({
   const isAlwaysExpandedPage = useMemo(
     () =>
       location.pathname === "/dashboard" ||
+      location.pathname === "/documents" ||
+      location.pathname === "/documents/list" ||
       location.pathname === "/crm/orders" ||
       location.pathname === "/user-schemes",
     [location.pathname]
@@ -666,7 +669,7 @@ export default function Navbar({
     }
 
 
-    
+
     /* =======================================================
        SS
     ======================================================= */
@@ -712,7 +715,7 @@ export default function Navbar({
           path: "/all-categories",
           icon: <FaList />,
         },
-         {
+        {
           label: "Schemes",
           path: "/user-schemes",
           icon: <FaGift />,
@@ -721,6 +724,28 @@ export default function Navbar({
           label: "Orders",
           path: "/remarks",
           icon: <FaClipboardList />,
+        },
+      );
+    }
+
+
+    if (["AC", "DIS", "PUR", "RW", "REJ"].includes(user?.role)) {
+      items.push(
+        {
+          label: "Dashboard",
+          path: "/documents",
+          icon: <FaHome />,
+          end: true,
+        },
+        {
+          label: "Galary",
+          path: "/documents/list",
+          icon: <FaImage />,
+        },
+        {
+          label: "Categories",
+          path: "/all-categories",
+          icon: <FaList />,
         },
       );
     }
@@ -938,6 +963,7 @@ export default function Navbar({
               <NavLink
                 key={item.path}
                 to={item.path}
+                end={item.end}
                 title={
                   sidebarCollapsed
                     ? item.label

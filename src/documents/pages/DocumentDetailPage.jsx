@@ -23,6 +23,8 @@ import toast from 'react-hot-toast';
 import { documentsApi } from '../api/documentsApi';
 import { useDocumentDashboard } from '../hooks/useDocuments';
 import { preparePage, putToR2 } from '../utils/imageTools';
+import MobilePageHeader from '../../components/MobilePageHeader';
+import { useAuth } from '../../context/AuthContext';
 
 const nice = (s) =>
   ({
@@ -64,6 +66,8 @@ export default function DocumentDetailPage() {
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [zoomed, setZoomed] = useState(false);
+  const { user } = useAuth();
+  const isAccess = ["ADMIN", "AC"].includes(user?.role);
 
   async function load() {
     try {
@@ -166,9 +170,10 @@ export default function DocumentDetailPage() {
 
   return (
     <div className="space-y-4">
+      <MobilePageHeader title = "Galary"/>
       {/* FULLSCREEN PHOTO GALLERY LIGHTBOX */}
       {lightboxOpen && current && (
-        <div className="fixed inset-0 z-99 bg-black flex flex-col justify-between select-none">
+        <div className="fixed inset-0 z-999 bg-black flex flex-col justify-between select-none">
           <div className="pt-safe px-4 py-3 flex items-center justify-between bg-gradient-to-b from-black/85 to-transparent z-10 text-white">
             <button
               onClick={() => setLightboxOpen(false)}
@@ -302,7 +307,7 @@ export default function DocumentDetailPage() {
       </div>
 
       {/* Document Title Header */}
-      <div className="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200/80 rounded-lg p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">
@@ -325,21 +330,13 @@ export default function DocumentDetailPage() {
           </p>
         </div>
 
-        {current && (
-          <button
-            onClick={() => setLightboxOpen(true)}
-            className="tap-feedback inline-flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium px-3.5 py-2 rounded-lg"
-          >
-            <Maximize2 className="w-3.5 h-3.5" />
-            <span>Fullscreen View</span>
-          </button>
-        )}
+       
       </div>
 
       {/* Main Viewer + Details Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left: Photo Viewer */}
-        <section className="lg:col-span-8 bg-white border border-slate-200/80 rounded-xl p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3.5">
+        <section className="lg:col-span-8 bg-white border border-slate-200/80 rounded-lg p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3.5">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Document Pages</h2>
@@ -352,7 +349,7 @@ export default function DocumentDetailPage() {
             </span>
           </div>
 
-          <div className="relative rounded-xl bg-slate-950 min-h-[300px] sm:min-h-[460px] flex items-center justify-center overflow-hidden group">
+          <div className="relative rounded-lg bg-slate-950 min-h-[300px] sm:min-h-[460px] flex items-center justify-center overflow-hidden group">
             {current ? (
               <>
                 <img
@@ -453,7 +450,7 @@ export default function DocumentDetailPage() {
 
         {/* Right: Metadata, Page Version History & Audit Log */}
         <aside className="lg:col-span-4 space-y-4">
-          <div className="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="bg-white border border-slate-200/80 rounded-lg p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <h3 className="text-sm font-semibold text-slate-900 mb-2.5">Document Details</h3>
             <div className="divide-y divide-slate-100 text-xs">
               <div className="py-2 flex justify-between gap-2">
@@ -486,8 +483,8 @@ export default function DocumentDetailPage() {
               </div>
             </div>
           </div>
-
-          <div className="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+             {isAccess && (
+          <div className="bg-white border border-slate-200/80 rounded-lg p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 mb-2.5">
               <History className="w-4 h-4 text-blue-600" />
               <h3>Page Version History</h3>
@@ -526,8 +523,8 @@ export default function DocumentDetailPage() {
               </button>
             )}
           </div>
-
-          <div className="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+             )}
+          <div className="bg-white border border-slate-200/80 rounded-lg p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 mb-2.5">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
               <h3>Activity Log</h3>
@@ -551,7 +548,7 @@ export default function DocumentDetailPage() {
       {/* Replace Page Modal */}
       {replaceOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-xl p-5 shadow-xl space-y-4">
+          <div className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-lg p-5 shadow-xl space-y-4">
             <div className="flex items-start justify-between">
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-600">

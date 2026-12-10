@@ -1238,7 +1238,7 @@ import Select from "react-select";
 // =====================================
 // ERROR MESSAGE - OUTSIDE MAIN COMPONENT
 // =====================================
-
+const OFFICE_ROLES = ["EMP", "AC", "DIS", "PUR", "RW", "REJ"];
 const ErrorMessage = ({ errors, field }) =>
   errors[field] ? (
     <p className="mt-1 text-[11px] font-medium text-red-500">
@@ -1366,24 +1366,31 @@ export default function AddNewUser() {
   // ROLE OPTIONS
   // =====================================
 
-  const roleOptions = useMemo(
-    () => [
-      ...(user?.role === "ADMIN"
-        ? [
-            { value: "CRM", label: "CRM" },
-            { value: "SS", label: "Super Stockist" },
-            { value: "EMP", label: "Office Employee" },
-          ]
-        : user?.role === "CRM"
-        ? [{ value: "EMP", label: "Office Employee" }]
-        : []),
+ const roleOptions = useMemo(
+  () => [
+    ...(user?.role === "ADMIN"
+      ? [
+          { value: "CRM", label: "CRM" },
+          { value: "SS", label: "Super Stockist" },
+          { value: "EMP", label: "Office Employee" },
 
-      { value: "ASM", label: "ASM" },
-      { value: "DS", label: "Distributor" },
-      { value: "DLR", label: "Dealer" },
-    ],
-    [user?.role]
-  );
+          // ADMIN ONLY ROLES
+          { value: "AC", label: "Account" },
+          { value: "DIS", label: "Dispatch" },
+          { value: "PUR", label: "Purchase" },
+          { value: "RW", label: "Rework" },
+          { value: "REJ", label: "Rejection" },
+        ]
+      : user?.role === "CRM"
+      ? [{ value: "EMP", label: "Office Employee" }]
+      : []),
+
+    { value: "ASM", label: "ASM" },
+    { value: "DS", label: "Distributor" },
+    { value: "DLR", label: "Dealer" },
+  ],
+  [user?.role]
+);
 
   // =====================================
   // FORM STATE
@@ -1410,15 +1417,20 @@ export default function AddNewUser() {
   // =====================================
 
   const showCRMField =
-    user?.role === "ADMIN" &&
-    ["SS", "ASM", "DS", "DLR"].includes(form.role);
+  user?.role === "ADMIN" &&
+  ["SS", "ASM", "DS", "DLR"].includes(form.role);
 
-  const showSSField = ["DS", "DLR"].includes(form.role);
+const showSSField = ["DS", "DLR"].includes(form.role);
 
-  const showPartyField =
-    ["SS", "DS", "DLR", "EMP"].includes(form.role);
+const showPartyField = [
+  "SS",
+  "DS",
+  "DLR",
+].includes(form.role);
 
-  const showPasswordField = !form.id;
+const showPasswordField = !form.id;
+
+const isOfficeRole = OFFICE_ROLES.includes(form.role);
 
   // =====================================
   // COMMON STYLES
@@ -1502,11 +1514,11 @@ export default function AddNewUser() {
 
     const requiredFields = ["role", "mobile"];
 
-    if (form.role === "EMP") {
-      requiredFields.push("party_name");
-    } else {
-      requiredFields.push("name");
-    }
+    if (isOfficeRole) {
+  requiredFields.push("party_name");
+} else {
+  requiredFields.push("name");
+}
 
     if (showCRMField) {
       requiredFields.push("crm");
@@ -1516,9 +1528,9 @@ export default function AddNewUser() {
       requiredFields.push("ss");
     }
 
-    if (showPartyField && form.role !== "EMP") {
-      requiredFields.push("party_name");
-    }
+    if (showPartyField) {
+  requiredFields.push("party_name");
+}
 
     const newErrors = {};
 
@@ -1550,12 +1562,12 @@ export default function AddNewUser() {
 
       // EMP ROLE
 
-      if (form.role === "EMP") {
-        payload.name = form.party_name.trim();
-        payload.party_name = form.party_name.trim();
-        payload.crm = null;
-        payload.ss = null;
-      }
+      if (isOfficeRole) {
+  payload.name = form.party_name.trim();
+  payload.party_name = form.party_name.trim();
+  payload.crm = null;
+  payload.ss = null;
+}
 
       // CRM ROLE
 
@@ -1854,7 +1866,7 @@ export default function AddNewUser() {
 
               {/* OWNER NAME / EMP NAME */}
 
-              {form.role !== "EMP" ? (
+              {!isOfficeRole ? (
                 <InputField
                   label="Owner Name"
                   name="name"

@@ -85,7 +85,7 @@ export default function BottomNav() {
       { path: "/remarks", icon: <FaBox />, label: "Orders" },
        { path: "/all-categories", icon: <FaBox />, label: "Category" },
     ],
-    EMP: [
+    AC: [
       { path: "/documents", icon: <FaLayerGroup />, label: "Overview" },
        { path: "/documents/upload", icon: <FaCamera />, label: "Camera" },
        { path: "/documents/list", icon: <FaPhotoFilm />, label: "Galary" },
