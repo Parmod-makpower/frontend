@@ -70,6 +70,7 @@ const PRODUCT_IDS = [
   726,
   728,
   1873,
+  1866,
 ];
 
 const DESTINATIONS = [

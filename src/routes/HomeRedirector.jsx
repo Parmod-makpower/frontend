@@ -21,7 +21,7 @@ export default function HomeRedirector() {
   else if (role === "rej") { return <Navigate to="/documents" replace />; }
   else if (role === "dis") { return <Navigate to="/documents" replace />; }
   else if (role === "pur") { return <Navigate to="/documents" replace />; }
-  else if (role === "emp") { return <Navigate to="/documents" replace />; }
+  else if (role === "emp") { return <Navigate to="/home" replace />; }
   else if (role === "dlr") { return <Navigate to="/home" replace />; }
   else if (role === "hr") { return <Navigate to="/remarks" replace />; }
 
