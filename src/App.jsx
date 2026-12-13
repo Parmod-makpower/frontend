@@ -64,7 +64,7 @@
 // // import CRMNewOrderPage from "./pages/CRM/CRMNewOrderPage";
 // // import OrderRecordsPage from "./pages/OrderRecords/OrderRecordsPage";
 
-// // import EnterpriseDashboard from "./enterpriseDashboard";
+
 
 
 // // export default function App() {
@@ -489,8 +489,8 @@ const PriceManagementPage = lazy(() => import("./pages/ADMIN/PriceManagementPage
 const PriceHistoryPage = lazy(() => import("./pages/ADMIN/PriceHistoryPage"));
 const CRMNewOrderPage = lazy(() => import("./pages/CRM/CRMNewOrderPage"));
 const OrderRecordsPage = lazy(() => import("./pages/OrderRecords/OrderRecordsPage"));
-const EnterpriseDashboard = lazy(() => import("./enterpriseDashboard"));
 const DocumentsModule = lazy(() => import("./documents"));
+const FGIMSDashboard = lazy(() => import("./fg_ims"));
 export default function App() {
   useEffect(() => {
     // Pinch zoom रोकने के लिए
@@ -533,11 +533,17 @@ export default function App() {
 
 
  
-         <Route
-  path="/enterprise/*"
+        
+
+<Route
+  path="/fg-ims/*"
   element={
-    <ProtectedRoute allowedRoles={["ADMIN", "CRM"]}>
-      <EnterpriseDashboard />
+    <ProtectedRoute
+      allowedRoles={[
+        "ADMIN", "CRM", "DIS", "AC", "PUR", "RW", "REJ"
+      ]}
+    >
+      <FGIMSDashboard />
     </ProtectedRoute>
   }
 />

@@ -1,0 +1,232 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshCw, Search, Download, X, Truck, PackageCheck, MapPin } from "lucide-react";
+import { getFGIMS, errorMessage, rowsOf } from "../api/fgImsApi";
+import { daysAgoISO, todayISO, fmt, dateLabel, exportRowsToCsv } from "../components/fgimsUtils";
+import { PageTitle, Panel, Spinner, ErrorState, DataTable, btnSecondary, btnPrimary, inputClass, selectClass, PageControls, Metric } from "../components/FGIMSUI";
+
+export default function DispatchHistoryPage() {
+  const [from, setFrom] = useState(daysAgoISO(29));
+  const [to, setTo] = useState(todayISO());
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [locations, setLocations] = useState([]);
+
+  const [rows, setRows] = useState([]);
+  const [count, setCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const PAGE_SIZE = 50;
+
+  useEffect(() => {
+    getFGIMS("locations")
+      .then((r) => setLocations(rowsOf(r)))
+      .catch(() => {});
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const r = await getFGIMS("dispatches", {
+        from_date: from,
+        to_date: to,
+        page,
+        page_size: PAGE_SIZE,
+        ...(search ? { search } : {}),
+        ...(locationFilter ? { location: locationFilter } : {}),
+      });
+      setRows(rowsOf(r));
+      setCount(Number(r?.count || 0));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [from, to, page, search, locationFilter]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const items = useMemo(
+    () =>
+      rows.flatMap((d) =>
+        (d.items || []).map((i) => ({
+          ...i,
+          dispatch_date: d.dispatch_date,
+          party_name: d.party_name,
+          location_name: d.location_name,
+          dispatch_no: d.dispatch_no,
+          remarks: d.remarks,
+          order_id: d.order,
+        }))
+      ),
+    [rows]
+  );
+
+  const pageUnits = useMemo(() => items.reduce((acc, x) => acc + Number(x.quantity || 0), 0), [items]);
+  const pageParties = useMemo(() => new Set(items.map((x) => x.party_name).filter(Boolean)).size, [items]);
+
+  const exportPage = () => {
+    exportRowsToCsv(
+      ["Date", "Dispatch Ref", "Order ID", "Party", "Product", "Qty", "Location", "Remarks"],
+      items.map((r) => [
+        r.dispatch_date,
+        r.dispatch_no,
+        r.order_id,
+        r.party_name,
+        r.product_name,
+        r.quantity,
+        r.location_name,
+        r.remarks || "",
+      ]),
+      `fg-ims-dispatch-register-p${page}.csv`
+    );
+  };
+
+  return (
+    <>
+      <PageTitle
+        eyebrow="DISPATCH AUDIT & HISTORY"
+        title="Dispatch register"
+        subtitle="Complete server-paginated history of all FG IMS dispatches with order, party, and location filters."
+        actions={
+          <>
+            <button type="button" className={btnSecondary} onClick={load} disabled={loading}>
+              <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh
+            </button>
+            <button type="button" className={btnSecondary} onClick={exportPage} disabled={!items.length}>
+              <Download size={13} /> Export CSV
+            </button>
+          </>
+        }
+      />
+
+      {/* Quick Page KPIs */}
+      <div className="mb-4 grid grid-cols-3 gap-3">
+        <Metric label="Total dispatch records" value={fmt(count)} note="Matching current filter" icon={Truck} tone="blue" />
+        <Metric label="Units on current page" value={fmt(pageUnits)} note={`${fmt(items.length)} product lines`} icon={PackageCheck} tone="green" />
+        <Metric label="Parties on page" value={fmt(pageParties)} note="Unique party accounts" icon={MapPin} tone="orange" />
+      </div>
+
+      <Panel
+        title={`Dispatch log · ${fmt(count)} records`}
+        subtitle="Server-filtered by date range, order ID, party name, or location"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setPage(1);
+            setSearch(searchInput.trim());
+          }}
+          className="mb-3 grid gap-2 sm:grid-cols-[1fr_160px_145px_145px_auto]"
+        >
+          <div className="relative">
+            <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search Order No. or Party..."
+              className={`${inputClass} pl-7 pr-7`}
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput("");
+                  setSearch("");
+                  setPage(1);
+                }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+          <select
+            value={locationFilter}
+            onChange={(e) => {
+              setLocationFilter(e.target.value);
+              setPage(1);
+            }}
+            className={selectClass}
+          >
+            <option value="">All locations</option>
+            {locations.map((loc) => (
+              <option key={loc.id} value={loc.id}>
+                {loc.name}
+              </option>
+            ))}
+          </select>
+          <input
+            type="date"
+            value={from}
+            onChange={(e) => {
+              setFrom(e.target.value);
+              setPage(1);
+            }}
+            className={inputClass}
+          />
+          <input
+            type="date"
+            value={to}
+            onChange={(e) => {
+              setTo(e.target.value);
+              setPage(1);
+            }}
+            className={inputClass}
+          />
+          <button type="submit" className={btnPrimary}>
+            <Search size={13} /> Filter
+          </button>
+        </form>
+
+        {error ? (
+          <ErrorState error={error} onRetry={load} />
+        ) : loading ? (
+          <Spinner label="Loading dispatch register..." />
+        ) : (
+          <>
+            <DataTable
+              compact
+              rows={items}
+              empty="No dispatch records found in this date range"
+              columns={[
+                { key: "dispatch_date", label: "Date", render: dateLabel, nowrap: true },
+                {
+                  key: "dispatch_no",
+                  label: "Dispatch Ref",
+                  render: (v) => <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">{v ? String(v).slice(0, 8) : "—"}</code>,
+                  nowrap: true,
+                },
+                {
+                  key: "order_id",
+                  label: "Order No.",
+                  render: (v) => <b className="font-bold text-slate-900">{v ?? "—"}</b>,
+                  nowrap: true,
+                },
+                { key: "party_name", label: "Party" },
+                { key: "product_name", label: "Product" },
+                {
+                  key: "quantity",
+                  label: "Qty",
+                  align: "right",
+                  render: (v) => <b className="font-extrabold text-blue-700">{fmt(v)}</b>,
+                },
+                { key: "location_name", label: "Location", nowrap: true },
+                {
+                  key: "remarks",
+                  label: "Remarks",
+                  render: (v) => <span className="text-[11px] text-slate-500">{v || "—"}</span>,
+                },
+              ]}
+            />
+            <PageControls page={page} setPage={setPage} count={count} pageSize={PAGE_SIZE} loading={loading} />
+          </>
+        )}
+      </Panel>
+    </>
+  );
+}
