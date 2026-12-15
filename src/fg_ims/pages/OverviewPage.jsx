@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Truck,
   PackageCheck,
+  PackageX,
   ArrowRight,
   Search,
   Filter,
@@ -131,7 +132,7 @@ export default function OverviewPage() {
         dispatch_date: d.dispatch_date,
         party_name: d.party_name,
         location_name: d.location_name,
-        order_id: d.order ?? d.verified_order_id ?? d.dispatch_search_id,
+        order_id: d.order_id || d.order || d.verified_order_id || d.dispatch_search_id,
         crm_user_id: String(d.crm_user_id ?? d.order__crm_user_id ?? ""),
         crm_name: String(d.crm_name ?? d.order__crm_user__name ?? "").toLowerCase(),
       }))
@@ -247,7 +248,7 @@ export default function OverviewPage() {
         subtitle={
           crm
             ? "Track your assigned party dispatches, top products, and pending movements."
-            : "Real-time dispatch movement, party & product velocity, and inventory health."
+            : "Dispatch performance, party activity, and product movement across the selected period."
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -592,7 +593,13 @@ export default function OverviewPage() {
                     to="/fg-ims/ledger"
                     icon={Activity}
                     title="Stock In / Out"
-                    detail="Record purchase / inward or inspect stock ledger"
+                    detail="Record a simple IN / OUT entry"
+                  />
+                  <QuickLink
+                    to="/fg-ims/not-in-stock"
+                    icon={PackageX}
+                    title="Not In Stock"
+                    detail="Review CRM order quantities still pending dispatch"
                   />
                   <QuickLink
                     to="/fg-ims/sampling"
@@ -649,19 +656,11 @@ export default function OverviewPage() {
                     detail="Pick verified order & send items"
                   />
                 )}
-                {!crm && (
-                  <QuickLink
-                    to="/fg-ims/stock"
-                    icon={Boxes}
-                    title="Stock balances"
-                    detail="Location-wise stock & alerts"
-                  />
-                )}
                 <QuickLink
                   to="/fg-ims/ledger"
                   icon={Activity}
                   title="Stock In / Out"
-                  detail="Record purchase or inspect movements"
+                  detail="Record IN / OUT entries and write to sheet"
                 />
                 <QuickLink
                   to="/fg-ims/dispatch-history"

@@ -10,8 +10,7 @@ export const dateLabel = (value) =>
 export const roleOf = (user) => String(user?.role || user?.user_type || "").toUpperCase();
 export const isAdmin = (user) => roleOf(user) === "ADMIN" || !!user?.is_superuser;
 export const canDispatch = (user) => isAdmin(user) || roleOf(user) === "DIS";
-export const canManualMove = (user) => isAdmin(user) || ["AC", "PUR", "RW", "REJ"].includes(roleOf(user));
-export const canTransfer = (user) => isAdmin(user) || ["DIS", "AC", "PUR", "RW", "REJ"].includes(roleOf(user));
+export const canManualMove = (user) => isAdmin(user) || roleOf(user) === "DIS";
 export const canReport = (user) => isAdmin(user) || roleOf(user) === "CRM";
 
 export function exportRowsToCsv(headers, rows, filename) {

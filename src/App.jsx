@@ -525,7 +525,7 @@ export default function App() {
 
       <PWAUpdatePrompt />
       <Suspense fallback={
-        <div className="flex min-h-[50vh] items-center justify-center bg-slate-950 text-sm text-slate-400">
+        <div className="flex min-h-[100vh] items-center justify-center bg-slate-950 text-sm text-slate-400">
           Loading page...
         </div>
       }>

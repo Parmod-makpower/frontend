@@ -2,39 +2,36 @@ import React, { useMemo } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
-  Boxes,
-  ArrowLeftRight,
   ClipboardList,
   Truck,
   ChartNoAxesCombined,
-  Settings2,
   PackageSearch,
+  PackageX,
+  ShoppingCart,
   ArrowLeft,
-  Layers,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { canDispatch, canReport, canTransfer, isAdmin, roleOf } from "./fgimsUtils";
+import { canDispatch, canReport, roleOf } from "./fgimsUtils";
 
 const NAV_ITEMS = [
   { to: "/fg-ims", label: "Overview", icon: LayoutDashboard, end: true, show: () => true },
   { to: "/fg-ims/dispatch", label: "Dispatch Orders", icon: Truck, show: canDispatch },
+  { to: "/fg-ims/not-in-stock", label: "Not In Stock", icon: PackageX, show: (u) => ["ADMIN", "CRM"].includes(roleOf(u)) },
+  { to: "/fg-ims/orders", label: "CRM Orders", icon: ShoppingCart, show: (u) => ["ADMIN", "CRM"].includes(roleOf(u)) },
   {
     to: "/fg-ims/dispatch-history",
     label: "Dispatch Register",
     icon: ClipboardList,
     show: (u) => ["ADMIN", "CRM", "DIS", "AC", "PUR", "RW", "REJ"].includes(roleOf(u)),
   },
-  { to: "/fg-ims/stock", label: "Stock Balances", icon: Boxes, show: (u) => roleOf(u) !== "CRM" },
   {
     to: "/fg-ims/ledger",
-    label: "Stock In / Out",
-    icon: Layers,
+    label: "IN / OUT",
+    icon: ClipboardList,
     show: (u) => ["ADMIN", "DIS", "AC", "PUR", "RW", "REJ", "CRM"].includes(roleOf(u)),
   },
-  { to: "/fg-ims/transfers", label: "Stock IN / OUT & Transfer", icon: ArrowLeftRight, show: canTransfer },
   { to: "/fg-ims/reports", label: "Analytics & Reports", icon: ChartNoAxesCombined, show: canReport },
   { to: "/fg-ims/sampling", label: "Sampling Report", icon: PackageSearch, show: canReport },
-  { to: "/fg-ims/manage", label: "Manage & Import", icon: Settings2, show: isAdmin },
 ];
 
 export default function FGIMSShell() {
@@ -129,7 +126,7 @@ export default function FGIMSShell() {
       {/* Compact Footer */}
       <footer className="flex h-9 items-center justify-between border-t border-slate-200 bg-white px-4 text-[10px] text-slate-400 sm:px-5">
         <span className="font-extrabold tracking-widest text-slate-500">MAKPOWER FG IMS</span>
-        <span>Inventory &amp; Dispatch Control</span>
+        <span>Dispatch &amp; IN / OUT Control</span>
       </footer>
     </div>
   );

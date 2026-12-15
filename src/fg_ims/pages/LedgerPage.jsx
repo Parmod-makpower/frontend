@@ -1,31 +1,101 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, ArrowDownLeft, ArrowUpRight, Plus, Download, Trash2, CheckCircle2, AlertCircle } from "lucide-react";
-import { getFGIMS, postFGIMS, errorMessage, rowsOf } from "../api/fgImsApi";
+
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import {
+  RefreshCw,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Plus,
+  Download,
+  Trash2,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
+
+import {
+  getFGIMS,
+  postFGIMS,
+  errorMessage,
+  rowsOf,
+} from "../api/fgImsApi";
+
 import { useAuth } from "../../context/AuthContext";
-import { canManualMove, todayISO, fmt, dateLabel, exportRowsToCsv } from "../components/fgimsUtils";
-import { PageTitle, Panel, Spinner, ErrorState, DataTable, inputClass, selectClass, btnSecondary, PageControls } from "../components/FGIMSUI";
+
+import {
+  canManualMove,
+  todayISO,
+  fmt,
+  dateLabel,
+  exportRowsToCsv,
+} from "../components/fgimsUtils";
+
+import {
+  PageTitle,
+  Panel,
+  Spinner,
+  ErrorState,
+  DataTable,
+  inputClass,
+  selectClass,
+  btnSecondary,
+  PageControls,
+} from "../components/FGIMSUI";
+
 import toast from "react-hot-toast";
 
-const SOURCES = ["PURCHASE", "REJECTION", "REWORK", "PARTY", "PERSON", "OPENING", "ADJUSTMENT", "RETURN", "OTHER"];
+const SOURCES = [
+  "PURCHASE",
+  "REJECTION",
+  "REWORK",
+  "PARTY",
+  "PERSON",
+  "OPENING",
+  "ADJUSTMENT",
+  "RETURN",
+  "OTHER",
+];
 
-const emptyLine = () => ({ id: Math.random().toString(36).slice(2), product_id: "", product_query: "", quantity: "" });
+const emptyLine = () => ({
+  id: Math.random().toString(36).slice(2),
+  product_id: "",
+  product_query: "",
+  quantity: "",
+});
+
+const INITIAL_FILTERS = {
+  location: "",
+  source: "",
+  direction: "",
+  from_date: "",
+  to_date: "",
+};
 
 export default function LedgerPage() {
   const { user } = useAuth();
+
   const allow = canManualMove(user);
 
   const [rows, setRows] = useState([]);
   const [locations, setLocations] = useState([]);
   const [productsList, setProductsList] = useState([]);
   const [stockMap, setStockMap] = useState({});
+
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState({ location: "", source: "", direction: "", from_date: "", to_date: "" });
+
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // Image 2 Sheet-Style Stock In / Out Entry State
+  // Stock Entry Metadata
+
   const [entryMeta, setEntryMeta] = useState({
     transaction_date: todayISO(),
     direction: "IN",
@@ -35,38 +105,76 @@ export default function LedgerPage() {
     reference: "",
     remarks: "",
   });
-  const [lines, setLines] = useState([emptyLine(), emptyLine(), emptyLine(), emptyLine(), emptyLine()]);
+
+  // Spreadsheet Rows
+
+  const [lines, setLines] = useState([
+    emptyLine(),
+    emptyLine(),
+    emptyLine(),
+    emptyLine(),
+    emptyLine(),
+  ]);
+
   const [activeDropdownRow, setActiveDropdownRow] = useState(null);
+
+  // --------------------------------------------------
+  // LOAD DATA
+  // --------------------------------------------------
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
-    try {
-      const [a, b, prodRes] = await Promise.all([
-        getFGIMS("ledger", {
-          ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)),
-          page,
-          page_size: 50,
-        }),
-        getFGIMS("locations"),
-        getFGIMS("balances", { page_size: 2000 }).catch(() => null),
-      ]);
-      setRows(rowsOf(a));
-      setCount(Number(a?.count || 0));
-      const locRows = rowsOf(b);
-      setLocations(locRows);
-      setEntryMeta((m) => ({ ...m, location: m.location || (locRows[0] ? String(locRows[0].id) : "") }));
 
-      // Extract unique products from stock balances for instant search
-      const seen = new Map();
-      for (const item of rowsOf(prodRes)) {
-        if (item.product_id && !seen.has(item.product_id)) {
-          seen.set(item.product_id, { id: item.product_id, name: item.product_name });
+    try {
+      const [ledgerResult, locationResult, productResult] =
+        await Promise.all([
+          getFGIMS("ledger", {
+            ...Object.fromEntries(
+              Object.entries(filters).filter(([, value]) => value)
+            ),
+            page,
+            page_size: 50,
+          }),
+
+          getFGIMS("locations"),
+
+          getFGIMS("balances", {
+            page_size: 2000,
+          }).catch(() => null),
+        ]);
+
+      setRows(rowsOf(ledgerResult));
+      setCount(Number(ledgerResult?.count || 0));
+
+      const locationRows = rowsOf(locationResult);
+
+      setLocations(locationRows);
+
+      setEntryMeta((current) => ({
+        ...current,
+        location:
+          current.location ||
+          (locationRows[0] ? String(locationRows[0].id) : ""),
+      }));
+
+      // Unique products for instant frontend search
+
+      const productMap = new Map();
+
+      for (const item of rowsOf(productResult)) {
+        if (item.product_id && !productMap.has(String(item.product_id))) {
+          productMap.set(String(item.product_id), {
+            id: item.product_id,
+            name: item.product_name || `Product ${item.product_id}`,
+          });
         }
       }
-      setProductsList(Array.from(seen.values()));
-    } catch (e) {
-      setError(errorMessage(e));
+
+      setProductsList(Array.from(productMap.values()));
+
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -76,52 +184,175 @@ export default function LedgerPage() {
     load();
   }, [load]);
 
-  // Load location-wise live stock for Available Stock column
+  // --------------------------------------------------
+  // LOCATION-WISE STOCK
+  // --------------------------------------------------
+
   useEffect(() => {
     if (!entryMeta.location) {
       setStockMap({});
       return;
     }
-    getFGIMS("balances", { location: entryMeta.location, page_size: 2000 })
-      .then((res) => {
+
+    let cancelled = false;
+
+    getFGIMS("balances", {
+      location: entryMeta.location,
+      page_size: 2000,
+    })
+      .then((result) => {
+        if (cancelled) return;
+
         const map = {};
-        for (const item of rowsOf(res)) {
-          map[String(item.product_id)] = Number(item.quantity || 0);
+
+        for (const item of rowsOf(result)) {
+          map[String(item.product_id)] = Number(
+            item.quantity || 0
+          );
         }
+
         setStockMap(map);
       })
       .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [entryMeta.location]);
 
-  const updateLine = (idx, patch) => {
-    setLines((prev) => prev.map((line, i) => (i === idx ? { ...line, ...patch } : line)));
+  // --------------------------------------------------
+  // UPDATE ENTRY ROW
+  // --------------------------------------------------
+
+  const updateLine = useCallback((index, patch) => {
+    setLines((previous) =>
+      previous.map((line, i) =>
+        i === index ? { ...line, ...patch } : line
+      )
+    );
+  }, []);
+
+  const addLine = () => {
+    setLines((previous) => [...previous, emptyLine()]);
   };
 
-  const validItems = useMemo(
-    () =>
-      lines.filter((l) => Number(l.product_id) > 0 && Number(l.quantity) > 0 && Number.isInteger(Number(l.quantity))),
-    [lines]
+  const removeLine = (index) => {
+    setLines((previous) =>
+      previous.filter((_, i) => i !== index)
+    );
+
+    setActiveDropdownRow(null);
+  };
+
+  // --------------------------------------------------
+  // PRODUCT SEARCH
+  // --------------------------------------------------
+
+  const getProductMatches = useCallback(
+    (query) => {
+      const search = query.trim().toLowerCase();
+
+      if (!search) {
+        return productsList.slice(0, 12);
+      }
+
+      return productsList
+        .filter((product) => {
+          const name = String(product.name || "").toLowerCase();
+          const id = String(product.id);
+
+          return (
+            name.includes(search) ||
+            id === search
+          );
+        })
+        .slice(0, 12);
+    },
+    [productsList]
   );
 
+  const selectProduct = (index, product) => {
+    updateLine(index, {
+      product_id: String(product.id),
+      product_query: product.name,
+    });
+
+    setActiveDropdownRow(null);
+  };
+
+  // --------------------------------------------------
+  // VALIDATION
+  // --------------------------------------------------
+
+  const validItems = useMemo(() => {
+    return lines.filter((line) => {
+      const quantity = Number(line.quantity);
+
+      return (
+        Number(line.product_id) > 0 &&
+        Number.isInteger(quantity) &&
+        quantity > 0
+      );
+    });
+  }, [lines]);
+
   const formStatus = useMemo(() => {
-    if (!entryMeta.location) return { label: "Select Location", ok: false };
-    if (!validItems.length) return { label: "Enter Item & Qty", ok: false };
-    return { label: `Ready (${validItems.length} items)`, ok: true };
+    if (!entryMeta.location) {
+      return {
+        label: "Select Location",
+        ok: false,
+      };
+    }
+
+    if (!validItems.length) {
+      return {
+        label: "Enter Item & Qty",
+        ok: false,
+      };
+    }
+
+    return {
+      label: `Ready (${validItems.length} items)`,
+      ok: true,
+    };
   }, [entryMeta.location, validItems.length]);
 
-  const submitBatch = async (e) => {
-    e.preventDefault();
+  const totalQuantity = useMemo(
+    () =>
+      validItems.reduce(
+        (total, item) => total + Number(item.quantity),
+        0
+      ),
+    [validItems]
+  );
+
+  // --------------------------------------------------
+  // SUBMIT STOCK IN / OUT
+  // --------------------------------------------------
+
+  const submitBatch = async (event) => {
+    event.preventDefault();
+
     if (!entryMeta.location) {
       toast.error("Select a warehouse location first");
       return;
     }
+
+    if (!entryMeta.transaction_date) {
+      toast.error("Select transaction date");
+      return;
+    }
+
     if (!validItems.length) {
-      toast.error("Select at least one product and enter a valid whole quantity");
+      toast.error("Select at least one product and enter valid quantity");
       return;
     }
 
     setSaving(true);
+
     try {
+      // Keep existing API payload and endpoint.
+
       for (const item of validItems) {
         await postFGIMS("ledger", {
           product: Number(item.product_id),
@@ -135,10 +366,28 @@ export default function LedgerPage() {
           remarks: entryMeta.remarks,
         });
       }
-      toast.success(`${validItems.length} stock ${entryMeta.direction} entries saved`);
-      setLines([emptyLine(), emptyLine(), emptyLine(), emptyLine(), emptyLine()]);
-      setEntryMeta((m) => ({ ...m, party_name: "", reference: "", remarks: "" }));
-      load();
+
+      toast.success(
+        `${validItems.length} stock ${entryMeta.direction} entries saved`
+      );
+
+      setLines([
+        emptyLine(),
+        emptyLine(),
+        emptyLine(),
+        emptyLine(),
+        emptyLine(),
+      ]);
+
+      setEntryMeta((current) => ({
+        ...current,
+        party_name: "",
+        reference: "",
+        remarks: "",
+      }));
+
+      await load();
+
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -146,24 +395,59 @@ export default function LedgerPage() {
     }
   };
 
+  // --------------------------------------------------
+  // FILTERS
+  // --------------------------------------------------
+
   const hasFilters = Object.values(filters).some(Boolean);
+
+  const updateFilter = (key, value) => {
+    setPage(1);
+
+    setFilters((current) => ({
+      ...current,
+      [key]: value,
+    }));
+  };
+
+  const resetFilters = () => {
+    setPage(1);
+    setFilters(INITIAL_FILTERS);
+  };
+
+  // --------------------------------------------------
+  // CSV EXPORT
+  // --------------------------------------------------
 
   const exportPage = () => {
     exportRowsToCsv(
-      ["Date", "Product", "Location", "Type", "Quantity", "Source", "Party", "Reference"],
-      rows.map((r) => [
-        r.transaction_date,
-        r.product_name,
-        r.location_name,
-        r.direction,
-        r.signed_quantity,
-        r.source,
-        r.party_name || "",
-        r.reference || "",
+      [
+        "Date",
+        "Product",
+        "Location",
+        "Type",
+        "Quantity",
+        "Source",
+        "Party",
+        "Reference",
+      ],
+      rows.map((row) => [
+        row.transaction_date,
+        row.product_name,
+        row.location_name,
+        row.direction,
+        row.signed_quantity,
+        row.source,
+        row.party_name || "",
+        row.reference || "",
       ]),
       `fg-ims-ledger-p${page}.csv`
     );
   };
+
+  // --------------------------------------------------
+  // UI
+  // --------------------------------------------------
 
   return (
     <>
@@ -173,34 +457,65 @@ export default function LedgerPage() {
         subtitle="Record purchase inward, production stock, or manual outward entries and view complete movement history."
         actions={
           <>
-            <button type="button" className={btnSecondary} onClick={load} disabled={loading}>
-              <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh
+            <button
+              type="button"
+              className={btnSecondary}
+              onClick={load}
+              disabled={loading}
+            >
+              <RefreshCw
+                size={13}
+                className={loading ? "animate-spin" : ""}
+              />
+              Refresh
             </button>
-            <button type="button" className={btnSecondary} onClick={exportPage} disabled={!rows.length}>
-              <Download size={13} /> Export CSV
+
+            <button
+              type="button"
+              className={btnSecondary}
+              onClick={exportPage}
+              disabled={!rows.length}
+            >
+              <Download size={13} />
+              Export CSV
             </button>
           </>
         }
       />
 
-      {/* Image 2 Style Spreadsheet Stock In / Out Entry Panel */}
+      {/* ==========================================
+          STOCK ENTRY SHEET
+      ========================================== */}
+
       {allow && (
         <form
           onSubmit={submitBatch}
-          className="mb-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_350px] items-start rounded border border-slate-300 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+          className="mb-5 grid items-start gap-4 rounded border border-slate-300 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:grid-cols-[minmax(0,1fr)_350px]"
         >
-          {/* Left: Item Entry Sheet */}
+          {/* LEFT: SPREADSHEET */}
+
           <div className="overflow-visible rounded border border-slate-300">
-            <div className="flex items-center justify-between border-b border-slate-300 bg-amber-300/80 px-3 py-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-                Stock Entry Sheet ({entryMeta.direction === "IN" ? "Purchase / Inward" : "Manual Outward"})
-              </span>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 bg-amber-300/80 px-3 py-2">
+              <div>
+                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+                  Stock Entry Sheet
+                </span>
+
+                <span className="ml-2 text-[10px] font-bold text-slate-700">
+                  ({entryMeta.direction === "IN"
+                    ? "Purchase / Inward"
+                    : "Manual Outward"})
+                </span>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setLines((prev) => [...prev, emptyLine()])}
-                className="inline-flex h-6 items-center gap-1 rounded border border-slate-700/20 bg-white/90 px-2 text-[11px] font-bold text-slate-800 hover:bg-white"
+                onClick={addLine}
+                className="inline-flex h-7 items-center gap-1 rounded border border-slate-700/20 bg-white/90 px-2 text-[11px] font-bold text-slate-800 hover:bg-white"
               >
-                <Plus size={12} /> Add Row
+                <Plus size={12} />
+                Add Row
               </button>
             </div>
 
@@ -208,85 +523,149 @@ export default function LedgerPage() {
               <table className="w-full min-w-[540px] border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-300 bg-amber-100/80 text-left text-[11px] font-extrabold uppercase tracking-wider text-slate-800">
-                    <th className="w-12 border-r border-slate-300 px-2 py-2 text-center">Sno.</th>
-                    <th className="border-r border-slate-300 px-3 py-2">Item Name (Search or ID)</th>
-                    <th className="w-28 border-r border-slate-300 px-2.5 py-2 text-right">Qty</th>
-                    <th className="w-32 border-r border-slate-300 px-2.5 py-2 text-right">Available Stock</th>
+                    <th className="w-12 border-r border-slate-300 px-2 py-2 text-center">
+                      Sno.
+                    </th>
+
+                    <th className="border-r border-slate-300 px-3 py-2">
+                      Item Name (Search or ID)
+                    </th>
+
+                    <th className="w-28 border-r border-slate-300 px-2.5 py-2 text-right">
+                      Qty
+                    </th>
+
+                    <th className="w-32 border-r border-slate-300 px-2.5 py-2 text-right">
+                      Available Stock
+                    </th>
+
                     <th className="w-10 px-2 py-2 text-center" />
                   </tr>
                 </thead>
+
                 <tbody className="divide-y divide-slate-200">
-                  {lines.map((line, idx) => {
-                    const q = line.product_query.trim().toLowerCase();
-                    const matches = q
-                      ? productsList
-                          .filter(
-                            (p) =>
-                              p.name.toLowerCase().includes(q) || String(p.id) === q
-                          )
-                          .slice(0, 12)
-                      : productsList.slice(0, 12);
-                    const avail = line.product_id ? stockMap[String(line.product_id)] : undefined;
+                  {lines.map((line, index) => {
+                    const matches = getProductMatches(
+                      line.product_query
+                    );
+
+                    const available =
+                      line.product_id
+                        ? stockMap[String(line.product_id)]
+                        : undefined;
 
                     return (
-                      <tr key={line.id} className={idx % 2 === 1 ? "bg-amber-50/30" : "bg-white"}>
+                      <tr
+                        key={line.id}
+                        className={
+                          index % 2 === 1
+                            ? "bg-amber-50/30"
+                            : "bg-white"
+                        }
+                      >
                         <td className="border-r border-slate-200 px-2 py-1.5 text-center font-semibold text-slate-500">
-                          {idx + 1}
+                          {index + 1}
                         </td>
+
+                        {/* PRODUCT SEARCH */}
+
                         <td className="relative border-r border-slate-200 px-2 py-1">
                           <input
                             value={line.product_query}
-                            onFocus={() => setActiveDropdownRow(idx)}
-                            onBlur={() => setTimeout(() => setActiveDropdownRow(null), 180)}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              const exactId = /^\d+$/.test(val.trim()) ? val.trim() : "";
-                              updateLine(idx, { product_query: val, product_id: exactId });
-                              setActiveDropdownRow(idx);
+                            onFocus={() =>
+                              setActiveDropdownRow(index)
+                            }
+                            onBlur={() => {
+                              setTimeout(() => {
+                                setActiveDropdownRow((current) =>
+                                  current === index ? null : current
+                                );
+                              }, 180);
+                            }}
+                            onChange={(event) => {
+                              const value = event.target.value;
+
+                              updateLine(index, {
+                                product_query: value,
+                                product_id: "",
+                              });
+
+                              setActiveDropdownRow(index);
                             }}
                             placeholder="Type item name or product ID..."
-                            className="h-7 w-full rounded border border-transparent bg-transparent px-1.5 text-xs font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus:bg-white outline-none"
+                            autoComplete="off"
+                            className="h-7 w-full rounded border border-transparent bg-transparent px-1.5 text-xs font-semibold text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus:bg-white"
                           />
 
-                          {activeDropdownRow === idx && matches.length > 0 && (
-                            <div className="absolute left-0 z-40 mt-1 max-h-52 w-80 overflow-y-auto rounded border border-slate-300 bg-white shadow-xl">
-                              {matches.map((p) => (
-                                <button
-                                  type="button"
-                                  key={p.id}
-                                  onMouseDown={() => {
-                                    updateLine(idx, { product_id: String(p.id), product_query: p.name });
-                                    setActiveDropdownRow(null);
-                                  }}
-                                  className="flex w-full items-center justify-between gap-2 border-b border-slate-100 px-2.5 py-1.5 text-left text-xs hover:bg-blue-50"
-                                >
-                                  <span className="truncate font-semibold text-slate-800">{p.name}</span>
-                                  <span className="shrink-0 font-mono text-[10px] text-slate-400">#{p.id}</span>
-                                </button>
-                              ))}
-                            </div>
-                          )}
+                          {activeDropdownRow === index &&
+                            matches.length > 0 && (
+                              <div className="absolute left-0 top-full z-40 mt-1 max-h-52 w-full min-w-[240px] overflow-y-auto rounded border border-slate-300 bg-white shadow-xl sm:w-80">
+                                {matches.map((product) => (
+                                  <button
+                                    type="button"
+                                    key={product.id}
+                                    onMouseDown={(event) => {
+                                      event.preventDefault();
+
+                                      selectProduct(index, product);
+                                    }}
+                                    className="flex w-full items-center justify-between gap-2 border-b border-slate-100 px-2.5 py-2 text-left text-xs last:border-0 hover:bg-blue-50"
+                                  >
+                                    <span className="truncate font-semibold text-slate-800">
+                                      {product.name}
+                                    </span>
+
+                                    <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                                      #{product.id}
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+
+                          {activeDropdownRow === index &&
+                            line.product_query.trim() &&
+                            matches.length === 0 && (
+                              <div className="absolute left-0 top-full z-40 mt-1 w-full rounded border border-slate-300 bg-white p-3 text-center text-xs text-slate-500 shadow-lg">
+                                No products found
+                              </div>
+                            )}
                         </td>
+
+                        {/* QUANTITY */}
+
                         <td className="border-r border-slate-200 px-2 py-1">
                           <input
                             type="number"
                             min="1"
                             step="1"
                             value={line.quantity}
-                            onChange={(e) => updateLine(idx, { quantity: e.target.value })}
+                            onChange={(event) =>
+                              updateLine(index, {
+                                quantity: event.target.value,
+                              })
+                            }
                             placeholder="0"
-                            className="h-7 w-full rounded border border-slate-200 bg-white px-2 text-right text-xs font-extrabold text-slate-900 tabular-nums focus:border-blue-600 outline-none"
+                            className="h-7 w-full rounded border border-slate-200 bg-white px-2 text-right text-xs font-extrabold tabular-nums text-slate-900 outline-none focus:border-blue-600"
                           />
                         </td>
-                        <td className="border-r border-slate-200 px-2.5 py-1.5 text-right font-bold text-slate-700 tabular-nums">
-                          {avail !== undefined ? fmt(avail) : "—"}
+
+                        {/* AVAILABLE STOCK */}
+
+                        <td className="border-r border-slate-200 px-2.5 py-1.5 text-right font-bold tabular-nums text-slate-700">
+                          {available !== undefined
+                            ? fmt(available)
+                            : "—"}
                         </td>
+
+                        {/* REMOVE ROW */}
+
                         <td className="px-1.5 py-1 text-center">
                           {lines.length > 1 && (
                             <button
                               type="button"
-                              onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
-                              className="text-slate-400 hover:text-rose-600"
+                              onClick={() => removeLine(index)}
+                              className="text-slate-400 transition hover:text-rose-600"
                               title="Remove row"
                             >
                               <Trash2 size={13} />
@@ -299,123 +678,247 @@ export default function LedgerPage() {
                 </tbody>
               </table>
             </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-2">
+              <span className="text-[11px] font-semibold text-slate-500">
+                Total Items: {validItems.length}
+              </span>
+
+              <span className="text-xs font-extrabold tabular-nums text-slate-800">
+                Total Qty: {fmt(totalQuantity)}
+              </span>
+            </div>
           </div>
 
-          {/* Right: Control Parameters & Orange Submit Button (Matching Image 2) */}
+          {/* RIGHT: ENTRY DETAILS */}
+
           <div className="space-y-3">
+
+            {/* STATUS */}
+
             <div
               className={`flex items-center justify-between rounded px-3 py-2 text-xs font-extrabold text-white ${
-                formStatus.ok ? "bg-emerald-600" : "bg-rose-600"
+                formStatus.ok
+                  ? "bg-emerald-600"
+                  : "bg-rose-600"
               }`}
             >
               <span className="flex items-center gap-1.5">
-                {formStatus.ok ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+                {formStatus.ok ? (
+                  <CheckCircle2 size={14} />
+                ) : (
+                  <AlertCircle size={14} />
+                )}
+
                 {formStatus.label}
               </span>
-              <span className="uppercase text-[10px] tracking-wider opacity-90">{entryMeta.direction}</span>
+
+              <span className="text-[10px] uppercase tracking-wider opacity-90">
+                {entryMeta.direction}
+              </span>
             </div>
 
+            {/* DETAILS GRID */}
+
             <div className="divide-y divide-slate-200 rounded border border-slate-300">
-              <div className="grid grid-cols-[115px_1fr] items-center">
-                <div className="bg-slate-50 px-2.5 py-2 text-[11px] font-extrabold text-slate-700 border-r border-slate-300">
+
+              {/* DATE */}
+
+              <div className="grid grid-cols-[115px_minmax(0,1fr)] items-center">
+                <div className="border-r border-slate-300 bg-slate-50 px-2.5 py-2 text-[11px] font-extrabold text-slate-700">
                   Date
                 </div>
+
                 <input
                   type="date"
                   required
                   value={entryMeta.transaction_date}
-                  onChange={(e) => setEntryMeta((s) => ({ ...s, transaction_date: e.target.value }))}
-                  className="h-8 w-full px-2.5 text-xs font-semibold text-slate-800 outline-none"
+                  onChange={(event) =>
+                    setEntryMeta((current) => ({
+                      ...current,
+                      transaction_date: event.target.value,
+                    }))
+                  }
+                  className="h-8 w-full min-w-0 px-2.5 text-xs font-semibold text-slate-800 outline-none"
                 />
               </div>
 
-              <div className="grid grid-cols-[115px_1fr] items-center">
-                <div className="bg-slate-50 px-2.5 py-2 text-[11px] font-extrabold text-slate-700 border-r border-slate-300">
+              {/* NATURE */}
+
+              <div className="grid grid-cols-[115px_minmax(0,1fr)] items-center">
+                <div className="border-r border-slate-300 bg-slate-50 px-2.5 py-2 text-[11px] font-extrabold text-slate-700">
                   Nature
                 </div>
+
                 <select
                   value={entryMeta.direction}
-                  onChange={(e) => setEntryMeta((s) => ({ ...s, direction: e.target.value }))}
-                  className="h-8 w-full px-2 text-xs font-bold text-slate-900 outline-none"
+                  onChange={(event) =>
+                    setEntryMeta((current) => ({
+                      ...current,
+                      direction: event.target.value,
+                    }))
+                  }
+                  className="h-8 w-full min-w-0 px-2 text-xs font-bold text-slate-900 outline-none"
                 >
-                  <option value="IN">In (Stock IN +)</option>
-                  <option value="OUT">Out (Stock OUT -)</option>
+                  <option value="IN">
+                    In (Stock IN +)
+                  </option>
+
+                  <option value="OUT">
+                    Out (Stock OUT -)
+                  </option>
                 </select>
               </div>
 
-              <div className="grid grid-cols-[115px_1fr] items-center">
-                <div className="bg-slate-50 px-2.5 py-2 text-[11px] font-extrabold text-slate-700 border-r border-slate-300">
+              {/* SOURCE */}
+
+              <div className="grid grid-cols-[115px_minmax(0,1fr)] items-center">
+                <div className="border-r border-slate-300 bg-slate-50 px-2.5 py-2 text-[11px] font-extrabold text-slate-700">
                   Source Type
                 </div>
+
                 <select
                   value={entryMeta.source}
-                  onChange={(e) => setEntryMeta((s) => ({ ...s, source: e.target.value }))}
-                  className="h-8 w-full px-2 text-xs font-semibold text-slate-800 outline-none"
+                  onChange={(event) =>
+                    setEntryMeta((current) => ({
+                      ...current,
+                      source: event.target.value,
+                    }))
+                  }
+                  className="h-8 w-full min-w-0 px-2 text-xs font-semibold text-slate-800 outline-none"
                 >
-                  {SOURCES.map((src) => (
-                    <option key={src} value={src}>
-                      {src}
+                  {SOURCES.map((source) => (
+                    <option key={source} value={source}>
+                      {source}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="grid grid-cols-[115px_1fr] items-center">
-                <div className="bg-slate-50 px-2.5 py-2 text-[11px] font-extrabold text-slate-700 border-r border-slate-300">
+              {/* LOCATION */}
+
+              <div className="grid grid-cols-[115px_minmax(0,1fr)] items-center">
+                <div className="border-r border-slate-300 bg-slate-50 px-2.5 py-2 text-[11px] font-extrabold text-slate-700">
                   Location
                 </div>
+
                 <select
                   required
                   value={entryMeta.location}
-                  onChange={(e) => setEntryMeta((s) => ({ ...s, location: e.target.value }))}
-                  className="h-8 w-full px-2 text-xs font-semibold text-slate-800 outline-none"
+                  onChange={(event) =>
+                    setEntryMeta((current) => ({
+                      ...current,
+                      location: event.target.value,
+                    }))
+                  }
+                  className="h-8 w-full min-w-0 px-2 text-xs font-semibold text-slate-800 outline-none"
                 >
-                  <option value="">Select location</option>
-                  {locations.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.name}
+                  <option value="">
+                    Select location
+                  </option>
+
+                  {locations.map((location) => (
+                    <option
+                      key={location.id}
+                      value={location.id}
+                    >
+                      {location.name}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="grid grid-cols-[115px_1fr] items-center">
-                <div className="bg-slate-50 px-2.5 py-2 text-[11px] font-extrabold text-slate-700 border-r border-slate-300">
-                  {entryMeta.direction === "IN" ? "Received From" : "Issued To"}
+              {/* RECEIVED FROM / ISSUED TO */}
+
+              <div className="grid grid-cols-[115px_minmax(0,1fr)] items-center">
+                <div className="border-r border-slate-300 bg-slate-50 px-2.5 py-2 text-[11px] font-extrabold text-slate-700">
+                  {entryMeta.direction === "IN"
+                    ? "Received From"
+                    : "Issued To"}
                 </div>
+
                 <input
                   value={entryMeta.party_name}
-                  onChange={(e) => setEntryMeta((s) => ({ ...s, party_name: e.target.value }))}
+                  onChange={(event) =>
+                    setEntryMeta((current) => ({
+                      ...current,
+                      party_name: event.target.value,
+                    }))
+                  }
                   placeholder="Dept / Supplier / Party..."
-                  className="h-8 w-full px-2.5 text-xs text-slate-800 outline-none"
+                  className="h-8 w-full min-w-0 px-2.5 text-xs text-slate-800 outline-none"
                 />
               </div>
 
-              <div className="grid grid-cols-[115px_1fr] items-center">
-                <div className="bg-slate-50 px-2.5 py-2 text-[11px] font-extrabold text-slate-700 border-r border-slate-300">
+              {/* REFERENCE */}
+
+              <div className="grid grid-cols-[115px_minmax(0,1fr)] items-center">
+                <div className="border-r border-slate-300 bg-slate-50 px-2.5 py-2 text-[11px] font-extrabold text-slate-700">
                   Challan / Ref
                 </div>
+
                 <input
                   value={entryMeta.reference}
-                  onChange={(e) => setEntryMeta((s) => ({ ...s, reference: e.target.value }))}
+                  onChange={(event) =>
+                    setEntryMeta((current) => ({
+                      ...current,
+                      reference: event.target.value,
+                    }))
+                  }
                   placeholder="Invoice / GRN / Slip no."
-                  className="h-8 w-full px-2.5 text-xs text-slate-800 outline-none"
+                  className="h-8 w-full min-w-0 px-2.5 text-xs text-slate-800 outline-none"
                 />
               </div>
             </div>
 
+            {/* REMARKS */}
+
+            <div className="overflow-hidden rounded border border-slate-300">
+              <div className="border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-extrabold text-slate-700">
+                Remarks
+              </div>
+
+              <textarea
+                rows={2}
+                value={entryMeta.remarks}
+                onChange={(event) =>
+                  setEntryMeta((current) => ({
+                    ...current,
+                    remarks: event.target.value,
+                  }))
+                }
+                placeholder="Enter remarks..."
+                className="w-full resize-y bg-white p-2.5 text-xs text-slate-800 outline-none placeholder:text-slate-400"
+              />
+            </div>
+
+            {/* SUBMIT */}
+
             <button
               type="submit"
               disabled={saving || !formStatus.ok}
-              className="flex h-10 w-full items-center justify-center rounded bg-amber-500 px-4 text-sm font-extrabold text-slate-950 shadow-sm transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-10 w-full items-center justify-center gap-2 rounded bg-amber-500 px-4 text-sm font-extrabold text-slate-950 shadow-sm transition hover:bg-amber-600 active:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {saving ? "Saving entries..." : "Submit"}
+              {saving ? (
+                <>
+                  <RefreshCw size={14} className="animate-spin" />
+                  Saving entries...
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 size={15} />
+                  Submit
+                </>
+              )}
             </button>
           </div>
         </form>
       )}
 
-      {/* Historical Stock Ledger Register */}
+      {/* ==========================================
+          HISTORICAL LEDGER REGISTER
+      ========================================== */}
+
       <Panel
         title={`Ledger entries · ${fmt(count)}`}
         subtitle="Filter movements by location, source, direction, or date range"
@@ -423,10 +926,7 @@ export default function LedgerPage() {
           hasFilters && (
             <button
               type="button"
-              onClick={() => {
-                setPage(1);
-                setFilters({ location: "", source: "", direction: "", from_date: "", to_date: "" });
-              }}
+              onClick={resetFilters}
               className="text-[11px] font-semibold text-blue-600 hover:underline"
             >
               Reset all filters
@@ -434,71 +934,84 @@ export default function LedgerPage() {
           )
         }
       >
+        {/* FILTERS */}
+
         <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+
           <select
             className={selectClass}
             value={filters.location}
-            onChange={(e) => {
-              setPage(1);
-              setFilters((s) => ({ ...s, location: e.target.value }));
-            }}
+            onChange={(event) =>
+              updateFilter("location", event.target.value)
+            }
           >
             <option value="">All locations</option>
-            {locations.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
+
+            {locations.map((location) => (
+              <option key={location.id} value={location.id}>
+                {location.name}
               </option>
             ))}
           </select>
+
           <select
             className={selectClass}
             value={filters.source}
-            onChange={(e) => {
-              setPage(1);
-              setFilters((s) => ({ ...s, source: e.target.value }));
-            }}
+            onChange={(event) =>
+              updateFilter("source", event.target.value)
+            }
           >
             <option value="">All sources</option>
-            {SOURCES.concat(["DISPATCH", "TRANSFER"]).map((x) => (
-              <option key={x}>{x}</option>
-            ))}
+
+            {SOURCES.concat(["DISPATCH", "TRANSFER"]).map(
+              (source) => (
+                <option key={source} value={source}>
+                  {source}
+                </option>
+              )
+            )}
           </select>
+
           <select
             className={selectClass}
             value={filters.direction}
-            onChange={(e) => {
-              setPage(1);
-              setFilters((s) => ({ ...s, direction: e.target.value }));
-            }}
+            onChange={(event) =>
+              updateFilter("direction", event.target.value)
+            }
           >
-            <option value="">Direction: IN &amp; OUT</option>
+            <option value="">Direction: IN & OUT</option>
             <option value="IN">IN only</option>
             <option value="OUT">OUT only</option>
           </select>
+
           <input
             type="date"
             aria-label="From date"
             className={inputClass}
             value={filters.from_date}
-            onChange={(e) => {
-              setPage(1);
-              setFilters((s) => ({ ...s, from_date: e.target.value }));
-            }}
+            onChange={(event) =>
+              updateFilter("from_date", event.target.value)
+            }
           />
+
           <input
             type="date"
             aria-label="To date"
             className={inputClass}
             value={filters.to_date}
-            onChange={(e) => {
-              setPage(1);
-              setFilters((s) => ({ ...s, to_date: e.target.value }));
-            }}
+            onChange={(event) =>
+              updateFilter("to_date", event.target.value)
+            }
           />
         </div>
 
+        {/* TABLE */}
+
         {error ? (
-          <ErrorState error={error} onRetry={load} />
+          <ErrorState
+            error={error}
+            onRetry={load}
+          />
         ) : loading ? (
           <Spinner label="Loading stock ledger..." />
         ) : (
@@ -508,55 +1021,99 @@ export default function LedgerPage() {
               rows={rows}
               empty="No stock movements match these filters"
               columns={[
-                { key: "transaction_date", label: "Date", render: dateLabel, nowrap: true },
+                {
+                  key: "transaction_date",
+                  label: "Date",
+                  render: dateLabel,
+                  nowrap: true,
+                },
+
                 {
                   key: "product_name",
                   label: "Product",
-                  render: (v) => <b className="font-semibold text-slate-800">{v}</b>,
+                  render: (value) => (
+                    <b className="font-semibold text-slate-800">
+                      {value}
+                    </b>
+                  ),
                 },
-                { key: "location_name", label: "Location", nowrap: true },
+
+                {
+                  key: "location_name",
+                  label: "Location",
+                  nowrap: true,
+                },
+
                 {
                   key: "direction",
                   label: "Type",
                   nowrap: true,
-                  render: (v) => (
+                  render: (value) => (
                     <span
                       className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold ${
-                        v === "IN"
+                        value === "IN"
                           ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                           : "border-rose-200 bg-rose-50 text-rose-700"
                       }`}
                     >
-                      {v === "IN" ? <ArrowDownLeft size={11} /> : <ArrowUpRight size={11} />}
-                      {v}
+                      {value === "IN" ? (
+                        <ArrowDownLeft size={11} />
+                      ) : (
+                        <ArrowUpRight size={11} />
+                      )}
+
+                      {value}
                     </span>
                   ),
                 },
+
                 {
                   key: "signed_quantity",
                   label: "Qty",
                   align: "right",
-                  render: (v) => (
-                    <b className={`font-extrabold ${Number(v) < 0 ? "text-rose-600" : "text-emerald-700"}`}>
-                      {fmt(v)}
+                  render: (value) => (
+                    <b
+                      className={`font-extrabold ${
+                        Number(value) < 0
+                          ? "text-rose-600"
+                          : "text-emerald-700"
+                      }`}
+                    >
+                      {fmt(value)}
                     </b>
                   ),
                 },
+
                 {
                   key: "source",
                   label: "Source",
                   nowrap: true,
-                  render: (v) => (
+                  render: (value) => (
                     <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
-                      {v}
+                      {value}
                     </span>
                   ),
                 },
-                { key: "party_name", label: "Party / Dept" },
-                { key: "reference", label: "Reference" },
+
+                {
+                  key: "party_name",
+                  label: "Party / Dept",
+                },
+
+                {
+                  key: "reference",
+                  label: "Reference",
+                },
               ]}
             />
-            <PageControls page={page} setPage={setPage} count={count} pageSize={50} loading={loading} />
+
+            <PageControls
+              page={page}
+              setPage={setPage}
+              count={count}
+              pageSize={50}
+              loading={loading}
+            />
           </>
         )}
       </Panel>

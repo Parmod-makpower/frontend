@@ -42,7 +42,7 @@ export default function ReportsPage() {
     if (!term) return products;
     return products.filter(
       (x) =>
-        String(x.product__product_name || "").toLowerCase().includes(term) ||
+        String(x.product__product_name || x.product_name || "").toLowerCase().includes(term) ||
         String(x.product_id || "").includes(term)
     );
   }, [products, term]);
@@ -51,8 +51,8 @@ export default function ReportsPage() {
     if (!term) return parties;
     return parties.filter(
       (x) =>
-        String(x.dispatch__party_name || "").toLowerCase().includes(term) ||
-        String(x.dispatch__order__original_order__ss_user_id || "").toLowerCase().includes(term)
+        String(x.party_name || "").toLowerCase().includes(term) ||
+        String(x.party_id || "").toLowerCase().includes(term)
     );
   }, [parties, term]);
 
@@ -66,7 +66,7 @@ export default function ReportsPage() {
       ["Product ID", "Product", "Dispatch Quantity", "Entries", "Parties", "Last Dispatch"],
       filteredProducts.map((x) => [
         x.product_id,
-        x.product__product_name,
+        x.product__product_name || x.product_name,
         x.dispatch_quantity,
         x.dispatch_entries,
         x.party_count,
@@ -81,8 +81,8 @@ export default function ReportsPage() {
     exportRowsToCsv(
       ["Party", "Party ID", "Dispatch Quantity", "Entries", "Orders", "Products", "Last Dispatch"],
       filteredParties.map((x) => [
-        x.dispatch__party_name,
-        x.dispatch__order__original_order__ss_user_id,
+        x.party_name,
+        x.party_id,
         x.dispatch_quantity,
         x.dispatch_entries,
         x.order_count,
@@ -169,7 +169,7 @@ export default function ReportsPage() {
             <Panel title="Party dispatch ranking" subtitle="Top 10 parties by units dispatched">
               <HorizontalBars
                 rows={filteredParties}
-                labelKey="dispatch__party_name"
+                labelKey="party_name"
                 valueKey="dispatch_quantity"
                 secondaryKey="order_count"
                 secondaryLabel="orders"
@@ -235,12 +235,12 @@ export default function ReportsPage() {
                 empty="No party dispatch data for this period"
                 columns={[
                   {
-                    key: "dispatch__party_name",
+                    key: "party_name",
                     label: "Party Name",
                     render: (v) => <b className="font-semibold text-slate-800">{v}</b>,
                   },
                   {
-                    key: "dispatch__order__original_order__ss_user_id",
+                    key: "party_id",
                     label: "Party ID",
                     render: (v) => <span className="font-mono text-[11px] text-slate-500">{v || "—"}</span>,
                     nowrap: true,

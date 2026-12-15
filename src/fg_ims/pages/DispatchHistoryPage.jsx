@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import { RefreshCw, Search, Download, X, Truck, PackageCheck, MapPin } from "lucide-react";
-import { getFGIMS, errorMessage, rowsOf } from "../api/fgImsApi";
+import { getFGIMS, errorMessage, rowsOf, retryDispatchSheet } from "../api/fgImsApi";
 import { daysAgoISO, todayISO, fmt, dateLabel, exportRowsToCsv } from "../components/fgimsUtils";
 import { PageTitle, Panel, Spinner, ErrorState, DataTable, btnSecondary, btnPrimary, inputClass, selectClass, PageControls, Metric } from "../components/FGIMSUI";
 
@@ -10,7 +11,6 @@ export default function DispatchHistoryPage() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
-  const [locations, setLocations] = useState([]);
 
   const [rows, setRows] = useState([]);
   const [count, setCount] = useState(0);
@@ -18,12 +18,6 @@ export default function DispatchHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const PAGE_SIZE = 50;
-
-  useEffect(() => {
-    getFGIMS("locations")
-      .then((r) => setLocations(rowsOf(r)))
-      .catch(() => {});
-  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -55,12 +49,15 @@ export default function DispatchHistoryPage() {
       rows.flatMap((d) =>
         (d.items || []).map((i) => ({
           ...i,
+          dispatch_id: d.id,
+          sheet_synced_at: d.sheet_synced_at,
+          sheet_sync_error: d.sheet_sync_error,
           dispatch_date: d.dispatch_date,
           party_name: d.party_name,
           location_name: d.location_name,
           dispatch_no: d.dispatch_no,
           remarks: d.remarks,
-          order_id: d.order,
+          order_id: d.order_id || d.order,
         }))
       ),
     [rows]
@@ -69,9 +66,19 @@ export default function DispatchHistoryPage() {
   const pageUnits = useMemo(() => items.reduce((acc, x) => acc + Number(x.quantity || 0), 0), [items]);
   const pageParties = useMemo(() => new Set(items.map((x) => x.party_name).filter(Boolean)).size, [items]);
 
+  const retrySheet = async (dispatchId) => {
+    try {
+      await retryDispatchSheet(dispatchId);
+      toast.success("Main FG sheet sync completed.");
+      load();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
   const exportPage = () => {
     exportRowsToCsv(
-      ["Date", "Dispatch Ref", "Order ID", "Party", "Product", "Qty", "Location", "Remarks"],
+      ["Date", "Dispatch Ref", "Order ID", "Party", "Product", "Qty", "Location", "Remarks", "Sheet Status"],
       items.map((r) => [
         r.dispatch_date,
         r.dispatch_no,
@@ -81,6 +88,7 @@ export default function DispatchHistoryPage() {
         r.quantity,
         r.location_name,
         r.remarks || "",
+        r.sheet_sync_error ? "Failed" : r.sheet_synced_at ? "Synced" : "Pending",
       ]),
       `fg-ims-dispatch-register-p${page}.csv`
     );
@@ -154,11 +162,8 @@ export default function DispatchHistoryPage() {
             className={selectClass}
           >
             <option value="">All locations</option>
-            {locations.map((loc) => (
-              <option key={loc.id} value={loc.id}>
-                {loc.name}
-              </option>
-            ))}
+            <option value="Delhi">Delhi</option>
+            <option value="Mumbai">Mumbai</option>
           </select>
           <input
             type="date"
@@ -216,6 +221,15 @@ export default function DispatchHistoryPage() {
                   render: (v) => <b className="font-extrabold text-blue-700">{fmt(v)}</b>,
                 },
                 { key: "location_name", label: "Location", nowrap: true },
+                {
+                  key: "sheet_synced_at",
+                  label: "Sheet",
+                  render: (_v, row) => row.sheet_sync_error
+                    ? <button type="button" onClick={() => retrySheet(row.dispatch_id)} className="font-semibold text-rose-600 underline" title={row.sheet_sync_error}>Failed · Retry</button>
+                    : row.sheet_synced_at
+                      ? <span className="font-semibold text-emerald-700">Synced</span>
+                      : <span className="text-amber-600">Pending</span>,
+                },
                 {
                   key: "remarks",
                   label: "Remarks",
