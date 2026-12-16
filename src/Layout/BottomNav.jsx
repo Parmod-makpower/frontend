@@ -37,7 +37,7 @@ export default function BottomNav() {
   // Common items sabko milेंगे
   const baseItems = [
     { path: "/home", icon: <FaHome />, label: "Home" },
-    
+
     { path: "/more", icon: <FaListUl />, label: "More" },
   ];
 
@@ -76,19 +76,19 @@ export default function BottomNav() {
       cartItem,
     ],
     CRM: [
-       { path: "/user-schemes", icon: <FaGift />, label: "Schemes" },
+      { path: "/user-schemes", icon: <FaGift />, label: "Schemes" },
       { path: "/crm/orders", icon: <FaBox />, label: "Orders" },
       { path: "/all/orders-history", icon: <FaHistory />, label: "History" },
     ],
     HR: [
-       { path: "/user-schemes", icon: <FaGift />, label: "Schemes" },
+      { path: "/user-schemes", icon: <FaGift />, label: "Schemes" },
       { path: "/remarks", icon: <FaBox />, label: "Orders" },
-       { path: "/all-categories", icon: <FaBox />, label: "Category" },
+      { path: "/all-categories", icon: <FaBox />, label: "Category" },
     ],
     AC: [
-      { path: "/documents", icon: <FaLayerGroup />, label: "Overview" },
-       { path: "/documents/upload", icon: <FaCamera />, label: "Camera" },
-       { path: "/documents/list", icon: <FaPhotoFilm />, label: "Galary" },
+      { path: "/documents", icon: <FaLayerGroup />, label: "Overview", end: true, },
+      { path: "/documents/upload", icon: <FaCamera />, label: "Camera" },
+      { path: "/documents/list", icon: <FaPhotoFilm />, label: "Galary" },
     ],
     ADMIN: [
       { path: "/schemes", icon: <FaGift />, label: "Schemes" },
@@ -110,9 +110,9 @@ export default function BottomNav() {
         <NavLink
           key={idx}
           to={item.path}
+          end={item.end || false}
           className={({ isActive }) =>
-            `flex flex-col items-center text-[11px] text-gray-600 hover:text-purple-600 transition-colors duration-150 ${
-              isActive ? "text-red-500 font-semibold" : ""
+            `flex flex-col items-center text-[11px] text-gray-600 hover:text-purple-600 transition-colors duration-150 ${isActive ? "text-red-500 font-semibold" : ""
             }`
           }
         >

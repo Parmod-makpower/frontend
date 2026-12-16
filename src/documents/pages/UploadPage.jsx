@@ -13,8 +13,6 @@ import {
   Check,
   Sparkles,
   FolderOpen,
-  RotateCcw,
-  FileStack,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { documentsApi } from '../api/documentsApi';
@@ -33,6 +31,7 @@ const teams = [
 ];
 
 const today = () => new Date().toISOString().slice(0, 10);
+const CACHE_ID = 'active-capture-cache';
 
 export default function UploadPage() {
   const [team, setTeam] = useState('SALES');
@@ -48,8 +47,7 @@ export default function UploadPage() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadDocId, setUploadDocId] = useState(null);
-  const [drafts, setDrafts] = useState([]);
-  const [localDraftId, setLocalDraftId] = useState(null);
+  const [cacheReady, setCacheReady] = useState(false);
   const [previewIdx, setPreviewIdx] = useState(null);
 
   const videoRef = useRef(null);
@@ -57,9 +55,44 @@ export default function UploadPage() {
   const nav = useNavigate();
 
   useEffect(() => {
-    getDrafts().then(setDrafts).catch(() => {});
-    return stopCamera;
+    let mounted = true;
+    getDrafts().then((items) => {
+      if (!mounted) return;
+      const cached = items.find((item) => item.id === CACHE_ID) || items.sort((a, b) => b.createdAt - a.createdAt)[0];
+      if (cached?.pages?.length) {
+        setTeam(cached.team || 'SALES');
+        setDate(cached.date || today());
+        setUploadDocId(cached.uploadDocId || null);
+        setPages(cached.pages.map((page) => ({
+          ...page,
+          webp: page.webp,
+          preview: URL.createObjectURL(page.webp),
+        })));
+        toast.success('Your captured pages were restored from this device');
+      }
+      setCacheReady(true);
+    }).catch(() => setCacheReady(true));
+    return () => {
+      mounted = false;
+      stopCamera();
+    };
   }, []);
+
+  useEffect(() => {
+    if (!cacheReady) return;
+    if (!pages.length) {
+      removeDraft(CACHE_ID).catch(() => {});
+      return;
+    }
+    saveDraft({
+      id: CACHE_ID,
+      team,
+      date,
+      uploadDocId,
+      createdAt: Date.now(),
+      pages: pages.map(({ id, name, webp }) => ({ id, name, webp })),
+    }).catch(() => toast.error('Device storage is full. Please upload your pages.'));
+  }, [pages, team, date, uploadDocId, cacheReady]);
 
   useEffect(() => {
     if (allowedTeams.length && !allowedTeams.some(([value]) => value === team)) {
@@ -162,41 +195,6 @@ export default function UploadPage() {
     });
   }
 
-  async function persistDraft() {
-    if (!pages.length) return;
-    const id = crypto.randomUUID();
-    const draft = {
-      id,
-      team,
-      date,
-      createdAt: Date.now(),
-      pages: pages.map(({ id: pid, name, webp }) => ({ id: pid, name, webp })),
-    };
-    try {
-      await saveDraft(draft);
-      setLocalDraftId(id);
-      setDrafts(await getDrafts());
-      toast.success('Draft saved offline on this device');
-    } catch {
-      toast.error('Unable to save local draft. Device storage may be full.');
-    }
-  }
-
-  async function restoreDraft(d) {
-    pages.forEach((p) => URL.revokeObjectURL(p.preview));
-    setLocalDraftId(d.id);
-    setTeam(d.team);
-    setDate(d.date);
-    const restored = d.pages.map((p) => ({
-      id: p.id,
-      name: p.name,
-      webp: p.webp,
-      preview: URL.createObjectURL(p.webp),
-    }));
-    setPages(restored);
-    toast.success('Draft restored');
-  }
-
   async function upload() {
     if (!pages.length) return toast.error('Capture at least one page');
     setBusy(true);
@@ -216,28 +214,31 @@ export default function UploadPage() {
       const existing = await documentsApi.detail(documentId);
       const uploaded = new Set((existing.pages || []).filter((p) => p.is_uploaded).map((p) => p.page_number));
 
-      for (let i = 0; i < pages.length; i++) {
-        const page = pages[i];
-        if (uploaded.has(i + 1)) {
-          setProgress(Math.round(((i + 1) / pages.length) * 100));
-          continue;
+      let completed = uploaded.size;
+      setProgress(Math.round((completed / pages.length) * 100));
+      const pending = pages
+        .map((page, index) => ({ page, pageNumber: index + 1 }))
+        .filter(({ pageNumber }) => !uploaded.has(pageNumber));
+      let nextIndex = 0;
+      const worker = async () => {
+        while (nextIndex < pending.length) {
+          const current = pending[nextIndex++];
+          const session = await documentsApi.uploadUrl(documentId, current.pageNumber);
+          await putToR2(session.uploads.webp, current.page.webp);
+          await documentsApi.confirm(documentId, session.page_id, {
+            upload_session_id: session.upload_session_id,
+            keys: { webp: session.uploads.webp.key },
+          });
+          completed += 1;
+          setProgress(Math.round((completed / pages.length) * 100));
         }
-        const session = await documentsApi.uploadUrl(documentId, i + 1);
-        await putToR2(session.uploads.webp, page.webp);
-        setProgress(Math.round(((i + 1) / pages.length) * 100));
-        const keys = { webp: session.uploads.webp.key };
-        await documentsApi.confirm(documentId, session.page_id, {
-          upload_session_id: session.upload_session_id,
-          keys,
-        });
-      }
+      };
+      await Promise.all(
+        Array.from({ length: Math.min(4, pending.length) }, () => worker())
+      );
 
       toast.success('Document uploaded successfully');
-      if (localDraftId) {
-        await removeDraft(localDraftId).catch(() => {});
-        setDrafts(await getDrafts().catch(() => []));
-      }
-      setLocalDraftId(null);
+      await removeDraft(CACHE_ID).catch(() => {});
       pages.forEach((p) => URL.revokeObjectURL(p.preview));
       setPages([]);
       setUploadDocId(null);
@@ -245,7 +246,7 @@ export default function UploadPage() {
     } catch (e) {
       toast.error(e.response?.data?.detail || e.message || 'Upload failed. Please retry.');
       if (documentId) {
-        toast('Your progress is saved. Tap Continue Upload to retry.', { icon: 'ℹ️' });
+        toast('Your captured pages remain saved on this device. Tap Continue Upload to retry.', { icon: 'ℹ️' });
       }
     } finally {
       setBusy(false);
@@ -434,59 +435,7 @@ export default function UploadPage() {
         </div>
       )}
 
-      {/* Matching Top Action Strip */}
-      <div className="flex items-center justify-between gap-3 bg-white/90 backdrop-blur-xs border border-slate-200/85 rounded-lg px-3.5 py-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <FileStack className="w-4 h-4" />
-          </div>
-          <div className="truncate">
-            <span className="text-xs sm:text-sm font-semibold text-slate-900">
-              Scan &amp; Upload Bill
-            </span>
-            <span className="hidden sm:inline text-xs text-slate-400 ml-2 tabular-nums">
-              {pages.length} page{pages.length === 1 ? '' : 's'} · {totalSizeMb} MB WebP
-            </span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => nav('/documents/list')}
-          className="tap-feedback px-3.5 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-xs font-semibold text-slate-700 transition-colors shrink-0"
-        >
-          Cancel
-        </button>
-      </div>
-
-      {/* Offline Draft Resume Banner */}
-      {drafts.length > 0 && (
-        <div className="bg-amber-50/90 border border-amber-200/85 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
-          <div>
-            <div className="text-xs font-semibold text-amber-950">
-              Saved offline draft{drafts.length > 1 ? 's' : ''} on this device
-            </div>
-            <div className="text-[11px] text-amber-800/80 mt-0.5">
-              Tap to restore your previously captured bill pages
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {drafts.map((d) => (
-              <button
-                type="button"
-                key={d.id}
-                onClick={() => restoreDraft(d)}
-                className="tap-feedback inline-flex items-center gap-1.5 bg-white border border-amber-300/90 text-amber-900 hover:bg-amber-50 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors tabular-nums"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>
-                  Resume ({d.pages.length}p · {new Date(d.createdAt).toLocaleDateString('en-IN')})
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      
 
       {/* Permission Error */}
       {capabilities && !allowedTeams.length && (
@@ -507,9 +456,7 @@ export default function UploadPage() {
                 <h2 className="text-sm sm:text-[15px] font-semibold text-slate-900">
                   1. Select Department &amp; Date
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Choose target department and bill date before scanning
-                </p>
+               
               </div>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-blue-700 bg-blue-50 border border-blue-200/70 px-2.5 py-1 rounded-full shrink-0">
                 Step 1 of 2
@@ -573,9 +520,7 @@ export default function UploadPage() {
                 <h2 className="text-sm sm:text-[15px] font-semibold text-slate-900">
                   2. Capture or Pick Pages
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Snap photos with rear camera or select multiple images from gallery
-                </p>
+              
               </div>
               <span className="text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200/70 px-2.5 py-1 rounded-full shrink-0 tabular-nums">
                 {pages.length} / 50
@@ -718,14 +663,6 @@ export default function UploadPage() {
           <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
             <button
               type="button"
-              disabled={!pages.length || busy}
-              onClick={persistDraft}
-              className="tap-feedback px-4 py-2.5 rounded-lg border border-slate-200/90 bg-slate-50/75 hover:bg-slate-100 text-xs font-semibold text-slate-700 disabled:opacity-40 transition-colors"
-            >
-              Save Offline Draft
-            </button>
-            <button
-              type="button"
               disabled={!pages.length || busy || !allowedTeams.length}
               onClick={upload}
               className="tap-feedback px-5 py-2.5 rounded-lg bg-linear-to-b from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 shadow-[0_4px_12px_-2px_rgba(16,185,129,0.4)] disabled:opacity-50 transition-all tabular-nums"
@@ -786,7 +723,7 @@ export default function UploadPage() {
               </li>
               <li className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
-                <span>Offline draft backup supported</span>
+                <span>Captured pages are saved on this device automatically</span>
               </li>
             </ul>
           </div>

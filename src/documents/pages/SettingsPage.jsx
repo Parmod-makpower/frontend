@@ -2,7 +2,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Users,
-  Clock3,
   Plus,
   Trash2,
   RefreshCw,
@@ -208,21 +207,15 @@ export default function SettingsPage() {
   }, [allUsers]);
 
   const [members, setMembers] = useState([]);
-  const [policies, setPolicies] = useState([]);
 
   const [user, setUser] = useState(null);
   const [team, setTeam] = useState('SALES');
   const [head, setHead] = useState(false);
   const [canUpload, setCanUpload] = useState(true);
 
-  const [policyTeam, setPolicyTeam] = useState('SALES');
-  const [hours, setHours] = useState(24);
-  const [enabled, setEnabled] = useState(true);
-  const [policyUser, setPolicyUser] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
-  const [savingPolicy, setSavingPolicy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   async function load(showLoader = true) {
@@ -233,13 +226,8 @@ export default function SettingsPage() {
     }
 
     try {
-      const [m, p] = await Promise.all([
-        documentsApi.memberships(),
-        documentsApi.policies(),
-      ]);
-
+      const m = await documentsApi.memberships();
       setMembers(m.results || m || []);
-      setPolicies(p.results || p || []);
     } catch (e) {
       toast.error(
         e.response?.data?.detail ||
@@ -321,36 +309,7 @@ export default function SettingsPage() {
     }
   }
 
-  async function savePolicy() {
-    if (hours === '' || Number(hours) < 0) {
-      return toast.error('Enter a valid allowed window');
-    }
 
-    setSavingPolicy(true);
-
-    try {
-      await documentsApi.savePolicy({
-        team: policyTeam,
-        user: policyUser?.value
-          ? Number(policyUser.value)
-          : null,
-        allowed_hours: Number(hours),
-        employee_can_replace: enabled,
-      });
-
-      toast.success('Replacement policy saved');
-
-      setPolicyUser(null);
-      await load(false);
-    } catch (e) {
-      toast.error(
-        e.response?.data?.detail ||
-          'Unable to save policy'
-      );
-    } finally {
-      setSavingPolicy(false);
-    }
-  }
 
   return (
     <div className="w-full min-w-0 space-y-4 sm:space-y-5">
@@ -365,7 +324,7 @@ export default function SettingsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start min-w-0">
 
           {/* TEAM MEMBERSHIP */}
-          <section className="min-w-0 lg:col-span-7 bg-white border border-slate-200 rounded-lg p-3 sm:p-5 shadow-sm space-y-4">
+          <section className="min-w-0 lg:col-span-12 bg-white border border-slate-200 rounded-lg p-3 sm:p-5 shadow-sm space-y-4">
 
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -605,187 +564,7 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* REPLACEMENT POLICIES */}
-          <section className="min-w-0 lg:col-span-5 bg-white border border-slate-200 rounded-lg p-3 sm:p-5 shadow-sm space-y-4">
 
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                <Clock3 className="w-4 h-4" />
-              </div>
-
-              <div className="min-w-0">
-                <h2 className="text-sm font-semibold text-slate-900">
-                  Replacement Policy
-                </h2>
-
-                <p className="text-[11px] text-slate-500">
-                  Set team defaults or override a single employee
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Team
-                </label>
-
-                <select
-                  value={policyTeam}
-                  onChange={(e) =>
-                    setPolicyTeam(e.target.value)
-                  }
-                  className="w-full h-[38px] px-3 rounded-lg border border-slate-200 bg-slate-50 text-xs sm:text-[13px] font-medium text-slate-800 outline-none focus:bg-white focus:border-blue-500"
-                >
-                  {teams
-                    .filter((t) => t !== 'ACCOUNT')
-                    .map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <div className="min-w-0">
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Employee
-                  <span className="text-slate-400 ml-1">
-                    (Optional)
-                  </span>
-                </label>
-
-                <Select
-                  value={policyUser}
-                  onChange={setPolicyUser}
-                  options={userOptions}
-                  styles={userSelectStyles}
-                  placeholder="Search employee or leave blank..."
-                  isSearchable
-                  isClearable
-                  isLoading={usersLoading}
-                  noOptionsMessage={() =>
-                    usersLoading
-                      ? 'Loading users...'
-                      : 'No eligible users found'
-                  }
-                  formatOptionLabel={(option) => (
-                    <UserOptionLabel data={option} />
-                  )}
-                  filterOption={(option, input) => {
-                    const search = input.toLowerCase();
-                    return option.label
-                      .toLowerCase()
-                      .includes(search);
-                  }}
-                  menuPortalTarget={document.body}
-                  menuPosition="fixed"
-                  className="text-xs"
-                />
-
-                <p className="text-[10px] text-slate-400 mt-1">
-                  Leave empty to apply this policy to the entire team.
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Allowed Window (Hours)
-                </label>
-
-                <input
-                  type="number"
-                  min="0"
-                  value={hours}
-                  onChange={(e) =>
-                    setHours(e.target.value)
-                  }
-                  className="w-full h-[38px] px-3 rounded-lg border border-slate-200 bg-slate-50 text-xs sm:text-[13px] font-medium text-slate-800 outline-none focus:bg-white focus:border-blue-500"
-                />
-              </div>
-
-              <label className="inline-flex items-start gap-2 text-xs font-medium text-slate-700 cursor-pointer pt-1">
-                <input
-                  type="checkbox"
-                  checked={enabled}
-                  onChange={(e) =>
-                    setEnabled(e.target.checked)
-                  }
-                  className="w-4 h-4 rounded accent-blue-600 shrink-0"
-                />
-
-                <span>
-                  Employees can replace pages within this window
-                </span>
-              </label>
-            </div>
-
-            <button
-              type="button"
-              onClick={savePolicy}
-              disabled={savingPolicy || usersLoading}
-              className="tap-feedback w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-medium py-2.5 px-4 rounded-lg transition-colors"
-            >
-              {savingPolicy && (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              )}
-
-              {savingPolicy
-                ? 'Saving...'
-                : 'Save Policy'}
-            </button>
-
-            {/* Existing Policies */}
-            <div className="pt-3 border-t border-slate-100">
-
-              <h3 className="text-xs font-semibold text-slate-700 mb-2">
-                Existing Policies
-              </h3>
-
-              <div className="divide-y divide-slate-100">
-                {policies.map((p) => (
-                  <div
-                    key={p.id}
-                    className="py-3 flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-slate-800">
-                        {p.team}{' '}
-                        {p.user
-                          ? `· User ${p.user}`
-                          : '· Team default'}
-                      </div>
-
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {p.employee_can_replace
-                          ? `${p.allowed_hours} hour window`
-                          : 'Replacement disabled'}
-                      </div>
-                    </div>
-
-                    <span
-                      className={`shrink-0 px-2 py-1 rounded-full text-[11px] font-medium border ${
-                        p.employee_can_replace
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-slate-100 text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      {p.employee_can_replace
-                        ? 'Enabled'
-                        : 'Disabled'}
-                    </span>
-                  </div>
-                ))}
-
-                {!policies.length && (
-                  <div className="py-5 text-center text-xs text-slate-400">
-                    No custom policies. Default backend rule is 24 hours.
-                  </div>
-                )}
-              </div>
-            </div>
-          </section>
         </div>
       )}
     </div>

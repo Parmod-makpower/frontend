@@ -547,7 +547,7 @@ export default function DocumentDetailPage() {
 
       {/* Replace Page Modal */}
       {replaceOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end pb-15  sm:items-center justify-center p-0 sm:p-4">
           <div className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-lg p-5 shadow-xl space-y-4">
             <div className="flex items-start justify-between">
               <div>

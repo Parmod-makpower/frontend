@@ -19,6 +19,4 @@ export const documentsApi = {
   addMembership: data => API.post(`${ROOT}settings/team-memberships/`, data).then(r => r.data),
   updateMembership: (id, data) => API.patch(`${ROOT}settings/team-memberships/${id}/`, data).then(r => r.data),
   deleteMembership: id => API.delete(`${ROOT}settings/team-memberships/${id}/`),
-  policies: () => API.get(`${ROOT}settings/replacement-policies/`).then(r => r.data),
-  savePolicy: data => API.post(`${ROOT}settings/replacement-policies/`, data).then(r => r.data),
 };
