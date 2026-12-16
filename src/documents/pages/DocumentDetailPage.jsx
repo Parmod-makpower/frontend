@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
-  ArrowLeft,
   Archive,
   ArchiveRestore,
   Clock3,
@@ -51,7 +50,6 @@ const statusBadge = (status) => {
 
 export default function DocumentDetailPage() {
   const { id } = useParams();
-  const nav = useNavigate();
   const { data: capabilities } = useDocumentDashboard();
   const canArchive = !!(capabilities?.is_admin || capabilities?.is_account_member);
 
@@ -63,11 +61,12 @@ export default function DocumentDetailPage() {
   const [replaceOpen, setReplaceOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [archiving, setArchiving] = useState(false);
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const { user } = useAuth();
-  const isAccess = ["ADMIN", "AC"].includes(user?.role);
+  const isAccess = ['ADMIN', 'AC'].includes(user?.role);
 
   async function load() {
     try {
@@ -135,6 +134,8 @@ export default function DocumentDetailPage() {
   }
 
   async function archive() {
+    if (archiving) return;
+    setArchiving(true);
     try {
       if (doc.status === 'ARCHIVED') await documentsApi.restore(id);
       else await documentsApi.archive(id);
@@ -142,6 +143,8 @@ export default function DocumentDetailPage() {
       await load();
     } catch (e) {
       toast.error(e.response?.data?.detail || 'Action not permitted');
+    } finally {
+      setArchiving(false);
     }
   }
 
@@ -159,6 +162,7 @@ export default function DocumentDetailPage() {
   const active = activeIdx >= 0 ? pages[activeIdx] : null;
   const current = urls[selected];
   const selectedHistory = history.find((h) => h.page === selected)?.items || [];
+  const uploadedCount = pages.filter((p) => p.is_uploaded).length;
 
   function goPrevPage() {
     if (activeIdx > 0) setSelected(pages[activeIdx - 1].id);
@@ -169,8 +173,9 @@ export default function DocumentDetailPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <MobilePageHeader title = "Galary"/>
+    <div className="space-y-4 pb-6">
+      <MobilePageHeader title="Gallery" />
+
       {/* FULLSCREEN PHOTO GALLERY LIGHTBOX */}
       {lightboxOpen && current && (
         <div className="fixed inset-0 z-999 bg-black flex flex-col justify-between select-none">
@@ -217,7 +222,9 @@ export default function DocumentDetailPage() {
               src={current.webp_url || current.original_url}
               alt={`Page ${active?.page_number}`}
               className={`transition-transform duration-200 ${
-                zoomed ? 'scale-150 cursor-zoom-out' : 'max-w-full max-h-full object-contain cursor-zoom-in'
+                zoomed
+                  ? 'scale-150 cursor-zoom-out'
+                  : 'max-w-full max-h-full object-contain cursor-zoom-in'
               }`}
             />
 
@@ -267,50 +274,11 @@ export default function DocumentDetailPage() {
         </div>
       )}
 
-      {/* Top Navigation & Actions */}
-      <div className="flex items-center justify-between gap-2">
-        <button
-          onClick={() => nav('/documents/list')}
-          className="tap-feedback inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200/90 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Gallery</span>
-        </button>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={load}
-            className="tap-feedback inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200/90 text-xs font-medium text-slate-600 hover:bg-slate-50"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-          {canArchive && (
-            <button
-              onClick={archive}
-              className="tap-feedback inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200/90 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              {doc.status === 'ARCHIVED' ? (
-                <>
-                  <ArchiveRestore className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Restore</span>
-                </>
-              ) : (
-                <>
-                  <Archive className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Archive</span>
-                </>
-              )}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Document Title Header */}
-      <div className="bg-white border border-slate-200/80 rounded-lg p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">
+      {/* COMPACT COHESIVE DOCUMENT HEADER CARD */}
+      <div className="bg-white border border-slate-200/85 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200/60 px-2 py-0.5 rounded-md">
               DOC-{String(doc.id).padStart(5, '0')}
             </span>
             <span
@@ -325,28 +293,66 @@ export default function DocumentDetailPage() {
             {nice(doc.team)} Bill
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Uploaded by <span className="font-medium text-slate-700">{doc.uploaded_by_name || 'Employee'}</span> ·{' '}
-            {new Date(doc.created_at).toLocaleString('en-IN')}
+            Uploaded by{' '}
+            <span className="font-medium text-slate-700">
+              {doc.uploaded_by_name || 'Employee'}
+            </span>{' '}
+            · {new Date(doc.created_at).toLocaleString('en-IN')}
           </p>
         </div>
 
-       
+        {current && (
+          <a
+            href={current.webp_url || current.original_url}
+            target="_blank"
+            rel="noreferrer"
+            title="Open Full Image"
+            className="tap-feedback shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-xs font-medium text-slate-700"
+          >
+            <Download className="w-3.5 h-3.5 text-blue-600" />
+            <span className="hidden sm:inline">Open</span>
+          </a>
+        )}
       </div>
 
       {/* Main Viewer + Details Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Left: Photo Viewer */}
-        <section className="lg:col-span-8 bg-white border border-slate-200/80 rounded-lg p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
+        {/* Left: Photo Viewer with Archive / Restore inside Section Header */}
+        <section className="lg:col-span-8 bg-white border border-slate-200/85 rounded-xl p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Document Pages</h2>
               <p className="text-xs text-slate-500">
-                {pages.filter((p) => p.is_uploaded).length} of {doc.page_count} pages uploaded · Tap photo for fullscreen
+                {uploadedCount} of {doc.page_count} pages uploaded · Tap photo for fullscreen
               </p>
             </div>
-            <span className="text-xs font-medium text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md shrink-0">
-              {active ? `Page ${active.page_number} / ${pages.length}` : `${pages.length} Pages`}
-            </span>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs font-medium text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md">
+                {active ? `Page ${active.page_number} / ${pages.length}` : `${pages.length} Pages`}
+              </span>
+
+              {canArchive && (
+                <button
+                  type="button"
+                  disabled={archiving}
+                  onClick={archive}
+                  className="tap-feedback inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-white hover:bg-slate-50 border border-slate-200/90 text-xs font-medium text-slate-700 disabled:opacity-50"
+                >
+                  {doc.status === 'ARCHIVED' ? (
+                    <>
+                      <ArchiveRestore className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Restore</span>
+                    </>
+                  ) : (
+                    <>
+                      <Archive className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Archive</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="relative rounded-lg bg-slate-950 min-h-[300px] sm:min-h-[460px] flex items-center justify-center overflow-hidden group">
@@ -430,7 +436,9 @@ export default function DocumentDetailPage() {
               {active && (
                 <span>
                   Page {active.page_number}
-                  {active.original_size ? ` · ${(active.original_size / 1024 / 1024).toFixed(2)} MB` : ''}
+                  {active.original_size
+                    ? ` · ${(active.original_size / 1024 / 1024).toFixed(2)} MB`
+                    : ''}
                 </span>
               )}
             </div>
@@ -450,7 +458,7 @@ export default function DocumentDetailPage() {
 
         {/* Right: Metadata, Page Version History & Audit Log */}
         <aside className="lg:col-span-4 space-y-4">
-          <div className="bg-white border border-slate-200/80 rounded-lg p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="bg-white border border-slate-200/85 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <h3 className="text-sm font-semibold text-slate-900 mb-2.5">Document Details</h3>
             <div className="divide-y divide-slate-100 text-xs">
               <div className="py-2 flex justify-between gap-2">
@@ -483,48 +491,50 @@ export default function DocumentDetailPage() {
               </div>
             </div>
           </div>
-             {isAccess && (
-          <div className="bg-white border border-slate-200/80 rounded-lg p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 mb-2.5">
-              <History className="w-4 h-4 text-blue-600" />
-              <h3>Page Version History</h3>
-            </div>
 
-            {selectedHistory.length ? (
-              <div className="divide-y divide-slate-100">
-                {selectedHistory.map((v) => (
-                  <div key={v.id} className="py-2 flex items-start justify-between gap-2 text-xs">
-                    <div>
-                      <div className="font-semibold text-slate-800">Version {v.version_number}</div>
-                      <div className="text-slate-500 mt-0.5">
-                        {v.replacement_reason || 'Previous image'}
+          {isAccess && (
+            <div className="bg-white border border-slate-200/85 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 mb-2.5">
+                <History className="w-4 h-4 text-blue-600" />
+                <h3>Page Version History</h3>
+              </div>
+
+              {selectedHistory.length ? (
+                <div className="divide-y divide-slate-100">
+                  {selectedHistory.map((v) => (
+                    <div key={v.id} className="py-2 flex items-start justify-between gap-2 text-xs">
+                      <div>
+                        <div className="font-semibold text-slate-800">Version {v.version_number}</div>
+                        <div className="text-slate-500 mt-0.5">
+                          {v.replacement_reason || 'Previous image'}
+                        </div>
                       </div>
+                      <span className="text-[11px] text-slate-400 shrink-0">
+                        {new Date(v.created_at).toLocaleDateString('en-IN')}
+                      </span>
                     </div>
-                    <span className="text-[11px] text-slate-400 shrink-0">
-                      {new Date(v.created_at).toLocaleDateString('en-IN')}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="py-2.5 flex items-center gap-2 text-xs text-slate-500">
-                <Clock3 className="w-4 h-4 text-slate-400 shrink-0" />
-                <span>No previous versions for this page.</span>
-              </div>
-            )}
+                  ))}
+                </div>
+              ) : (
+                <div className="py-2.5 flex items-center gap-2 text-xs text-slate-500">
+                  <Clock3 className="w-4 h-4 text-slate-400 shrink-0" />
+                  <span>No previous versions for this page.</span>
+                </div>
+              )}
 
-            {active && doc.status === 'ACTIVE' && active.can_replace && (
-              <button
-                onClick={() => setReplaceOpen(true)}
-                className="tap-feedback mt-3 w-full py-2 px-3 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-50 text-blue-700 text-xs font-medium flex items-center justify-center gap-1.5"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Replace Selected Page</span>
-              </button>
-            )}
-          </div>
-             )}
-          <div className="bg-white border border-slate-200/80 rounded-lg p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+              {active && doc.status === 'ACTIVE' && active.can_replace && (
+                <button
+                  onClick={() => setReplaceOpen(true)}
+                  className="tap-feedback mt-3 w-full py-2 px-3 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-50 text-blue-700 text-xs font-medium flex items-center justify-center gap-1.5"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Replace Selected Page</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="bg-white border border-slate-200/85 rounded-xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 mb-2.5">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
               <h3>Activity Log</h3>
@@ -547,7 +557,7 @@ export default function DocumentDetailPage() {
 
       {/* Replace Page Modal */}
       {replaceOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end pb-15  sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end pb-15 sm:items-center justify-center p-0 sm:p-4">
           <div className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-lg p-5 shadow-xl space-y-4">
             <div className="flex items-start justify-between">
               <div>

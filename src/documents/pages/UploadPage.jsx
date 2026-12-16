@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Camera,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ImagePlus,
@@ -13,6 +14,12 @@ import {
   Check,
   Sparkles,
   FolderOpen,
+  Briefcase,
+  ShoppingCart,
+  Wrench,
+  XCircle,
+  RotateCcw,
+  Layers,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { documentsApi } from '../api/documentsApi';
@@ -22,12 +29,48 @@ import { getDrafts, saveDraft, removeDraft } from '../utils/drafts';
 import MobilePageHeader from '../../components/MobilePageHeader';
 
 const teams = [
-  ['SALES', 'Sales'],
-  ['PURCHASE', 'Purchase'],
-  ['REWORK', 'Rework'],
-  ['REJECTION', 'Rejection'],
-  ['RETURN', 'Return'],
-  ['OTHER', 'Other'],
+  {
+    value: 'SALES',
+    label: 'Sales',
+    desc: 'Invoices & customer bills',
+    icon: Briefcase,
+    badgeBg: 'bg-blue-50 text-blue-600 ring-blue-100',
+  },
+  {
+    value: 'PURCHASE',
+    label: 'Purchase',
+    desc: 'Vendor & stock bills',
+    icon: ShoppingCart,
+    badgeBg: 'bg-indigo-50 text-indigo-600 ring-indigo-100',
+  },
+  {
+    value: 'REWORK',
+    label: 'Rework Ashutosh',
+    desc: 'Repair & alteration slips',
+    icon: Wrench,
+    badgeBg: 'bg-amber-50 text-amber-600 ring-amber-100',
+  },
+  {
+    value: 'REJECTION',
+    label: 'Customer Rejection',
+    desc: 'Rejected lot memos',
+    icon: XCircle,
+    badgeBg: 'bg-rose-50 text-rose-600 ring-rose-100',
+  },
+  {
+    value: 'RETURN',
+    label: 'Vender Rejection',
+    desc: 'Rejected lot memos',
+    icon: RotateCcw,
+    badgeBg: 'bg-purple-50 text-purple-600 ring-purple-100',
+  },
+  {
+    value: 'OTHER',
+    label: 'Production',
+    desc: 'Miscellaneous records',
+    icon: Layers,
+    badgeBg: 'bg-slate-100 text-slate-600 ring-slate-200',
+  },
 ];
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -35,8 +78,11 @@ const CACHE_ID = 'active-capture-cache';
 
 export default function UploadPage() {
   const [team, setTeam] = useState('SALES');
+  const [teamMenuOpen, setTeamMenuOpen] = useState(false);
   const { data: capabilities } = useDocumentDashboard();
-  const allowedTeams = teams.filter(([value]) => (capabilities?.upload_teams || []).includes(value));
+  const allowedTeams = teams.filter((t) =>
+    (capabilities?.upload_teams || []).includes(t.value)
+  );
 
   const [date, setDate] = useState(today());
   const [pages, setPages] = useState([]);
@@ -52,32 +98,55 @@ export default function UploadPage() {
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const dropdownRef = useRef(null);
   const nav = useNavigate();
 
+  // Close custom dropdown when tapping outside
+  useEffect(() => {
+    function handleOutsideClick(e) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setTeamMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('touchstart', handleOutsideClick);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('touchstart', handleOutsideClick);
+    };
+  }, []);
+
+  // Restore saved draft silently (NO top toast popup)
   useEffect(() => {
     let mounted = true;
-    getDrafts().then((items) => {
-      if (!mounted) return;
-      const cached = items.find((item) => item.id === CACHE_ID) || items.sort((a, b) => b.createdAt - a.createdAt)[0];
-      if (cached?.pages?.length) {
-        setTeam(cached.team || 'SALES');
-        setDate(cached.date || today());
-        setUploadDocId(cached.uploadDocId || null);
-        setPages(cached.pages.map((page) => ({
-          ...page,
-          webp: page.webp,
-          preview: URL.createObjectURL(page.webp),
-        })));
-        toast.success('Your captured pages were restored from this device');
-      }
-      setCacheReady(true);
-    }).catch(() => setCacheReady(true));
+    getDrafts()
+      .then((items) => {
+        if (!mounted) return;
+        const cached =
+          items.find((item) => item.id === CACHE_ID) ||
+          items.sort((a, b) => b.createdAt - a.createdAt)[0];
+        if (cached?.pages?.length) {
+          setTeam(cached.team || 'SALES');
+          setDate(cached.date || today());
+          setUploadDocId(cached.uploadDocId || null);
+          setPages(
+            cached.pages.map((page) => ({
+              ...page,
+              webp: page.webp,
+              preview: URL.createObjectURL(page.webp),
+            }))
+          );
+        }
+        setCacheReady(true);
+      })
+      .catch(() => setCacheReady(true));
     return () => {
       mounted = false;
       stopCamera();
     };
   }, []);
 
+  // Keep device cache synced automatically
   useEffect(() => {
     if (!cacheReady) return;
     if (!pages.length) {
@@ -95,8 +164,8 @@ export default function UploadPage() {
   }, [pages, team, date, uploadDocId, cacheReady]);
 
   useEffect(() => {
-    if (allowedTeams.length && !allowedTeams.some(([value]) => value === team)) {
-      setTeam(allowedTeams[0][0]);
+    if (allowedTeams.length && !allowedTeams.some((t) => t.value === team)) {
+      setTeam(allowedTeams[0].value);
     }
   }, [allowedTeams, team]);
 
@@ -150,7 +219,7 @@ export default function UploadPage() {
       c.getContext('2d').drawImage(v, 0, 0);
       const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.96));
       await addFile(new File([blob], `bill-page-${Date.now()}.jpg`, { type: 'image/jpeg' }));
-      toast.success(`Page ${pages.length + 1} captured`, { duration: 1300 });
+      toast.success(`Page ${pages.length + 1} captured`, { duration: 1200 });
     } finally {
       setCapturing(false);
     }
@@ -177,12 +246,38 @@ export default function UploadPage() {
     }
   }
 
-  function remove(i) {
-    setPages((old) => {
-      URL.revokeObjectURL(old[i].preview);
-      return old.filter((_, n) => n !== i);
-    });
-    if (previewIdx === i) setPreviewIdx(null);
+  // Delete image from UI AND immediately purge/update device cache
+  async function remove(i) {
+    const target = pages[i];
+    if (!target) return;
+
+    if (target.preview) {
+      URL.revokeObjectURL(target.preview);
+    }
+
+    const updatedPages = pages.filter((_, n) => n !== i);
+    setPages(updatedPages);
+
+    if (previewIdx === i) {
+      setPreviewIdx(null);
+    } else if (previewIdx !== null && previewIdx > i) {
+      setPreviewIdx(previewIdx - 1);
+    }
+
+    try {
+      if (updatedPages.length === 0) {
+        await removeDraft(CACHE_ID);
+      } else {
+        await saveDraft({
+          id: CACHE_ID,
+          team,
+          date,
+          uploadDocId,
+          createdAt: Date.now(),
+          pages: updatedPages.map(({ id, name, webp }) => ({ id, name, webp })),
+        });
+      }
+    } catch {}
   }
 
   function move(i, delta) {
@@ -212,7 +307,9 @@ export default function UploadPage() {
         setUploadDocId(documentId);
       }
       const existing = await documentsApi.detail(documentId);
-      const uploaded = new Set((existing.pages || []).filter((p) => p.is_uploaded).map((p) => p.page_number));
+      const uploaded = new Set(
+        (existing.pages || []).filter((p) => p.is_uploaded).map((p) => p.page_number)
+      );
 
       let completed = uploaded.size;
       setProgress(Math.round((completed / pages.length) * 100));
@@ -233,9 +330,7 @@ export default function UploadPage() {
           setProgress(Math.round((completed / pages.length) * 100));
         }
       };
-      await Promise.all(
-        Array.from({ length: Math.min(4, pending.length) }, () => worker())
-      );
+      await Promise.all(Array.from({ length: Math.min(4, pending.length) }, () => worker()));
 
       toast.success('Document uploaded successfully');
       await removeDraft(CACHE_ID).catch(() => {});
@@ -246,26 +341,28 @@ export default function UploadPage() {
     } catch (e) {
       toast.error(e.response?.data?.detail || e.message || 'Upload failed. Please retry.');
       if (documentId) {
-        toast('Your captured pages remain saved on this device. Tap Continue Upload to retry.', { icon: 'ℹ️' });
+        toast('Your captured pages remain saved on this device. Tap Continue Upload to retry.', {
+          icon: 'ℹ️',
+        });
       }
     } finally {
       setBusy(false);
     }
   }
 
-  const totalSizeMb = (
-    pages.reduce((acc, p) => acc + (p.webp?.size || 0), 0) /
-    1024 /
-    1024
-  ).toFixed(2);
+  const activeTeamObj =
+    allowedTeams.find((t) => t.value === team) ||
+    teams.find((t) => t.value === team) ||
+    teams[0];
+  const ActiveTeamIcon = activeTeamObj.icon;
 
   return (
-    <div className="space-y-5 pb-6">
+    <div className="space-y-4 pb-24 sm:pb-8">
+      <MobilePageHeader title="Camera" />
+
       {/* FULLSCREEN NATIVE CAMERA OVERLAY */}
-       <MobilePageHeader title = "Camera"/>
       {camera && (
         <div className="fixed inset-0 z-999 bg-black flex flex-col justify-between select-none">
-          {/* Camera Top Bar */}
           <div className="pt-safe px-4 py-3 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent z-99">
             <button
               type="button"
@@ -293,7 +390,6 @@ export default function UploadPage() {
             </button>
           </div>
 
-          {/* Live Camera Video Feed + Framing Guide */}
           <div className="relative flex-1 flex items-center justify-center overflow-hidden bg-black">
             <video
               ref={videoRef}
@@ -317,10 +413,11 @@ export default function UploadPage() {
               )}
             </div>
 
-            {flashing && <div className="doc-camera-flash absolute inset-0 bg-white pointer-events-none z-20" />}
+            {flashing && (
+              <div className="doc-camera-flash absolute inset-0 bg-white pointer-events-none z-20" />
+            )}
           </div>
 
-          {/* Bottom Camera Controls */}
           <div className="pb-safe px-6 pt-4 pb-6 bg-gradient-to-t from-black via-black/90 to-transparent z-10">
             <div className="max-w-md mx-auto flex items-center justify-between">
               <div className="w-14 h-14 flex items-center justify-center">
@@ -394,7 +491,7 @@ export default function UploadPage() {
         </div>
       )}
 
-      {/* Fullscreen Lightbox Preview Modal for Captured Page */}
+      {/* FULLSCREEN LIGHTBOX PREVIEW MODAL */}
       {previewIdx !== null && pages[previewIdx] && (
         <div
           onClick={() => setPreviewIdx(null)}
@@ -435,69 +532,124 @@ export default function UploadPage() {
         </div>
       )}
 
-      
-
       {/* Permission Error */}
       {capabilities && !allowedTeams.length && (
         <div className="bg-rose-50/90 border border-rose-200 text-rose-700 rounded-lg p-4 text-xs font-medium">
-          You are not assigned to any document team with upload permission. Please contact Admin or Account Head.
+          You are not assigned to any document team with upload permission. Please contact Admin or
+          Account Head.
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Main Scanner & Form Card */}
-        <section className="relative overflow-hidden lg:col-span-8 bg-white border border-slate-200/85 rounded-lg p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-linear-to-b from-blue-600/10 to-transparent opacity-80" />
-
-          {/* Step 1: Department & Date */}
+        <section className="relative lg:col-span-8 bg-white border border-slate-200/85 rounded-lg p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-5">
+          {/* Step 1: Cute Custom Department Dropdown & Bill Date */}
           <div className="relative">
             <div className="flex items-center justify-between mb-3">
-              <div>
-                <h2 className="text-sm sm:text-[15px] font-semibold text-slate-900">
-                  1. Select Department &amp; Date
-                </h2>
-               
-              </div>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-blue-700 bg-blue-50 border border-blue-200/70 px-2.5 py-1 rounded-full shrink-0">
+              <h2 className="text-sm sm:text-[15px] font-semibold text-slate-900">
+                1. Department &amp; Date
+              </h2>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-blue-700 bg-blue-50 border border-blue-200/70 px-2.5 py-0.5 rounded-full shrink-0">
                 Step 1 of 2
               </span>
             </div>
 
-            <div className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Cute Custom Dropdown Selector */}
+              <div ref={dropdownRef} className="relative">
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
                   Department / Team
                 </label>
+
                 {allowedTeams.length > 0 ? (
-                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                    {allowedTeams.map(([v, l]) => (
-                      <button
-                        type="button"
-                        key={v}
-                        disabled={!!uploadDocId}
-                        onClick={() => setTeam(v)}
-                        className={`tap-feedback py-2 px-2 rounded-lg text-xs font-semibold border text-center transition-all ${
-                          team === v
-                            ? 'bg-linear-to-b from-blue-500 to-blue-600 text-white border-blue-600 shadow-[0_3px_10px_-2px_rgba(37,99,235,0.4)]'
-                            : 'bg-slate-50/75 text-slate-700 border-slate-200/85 hover:bg-slate-100'
+                  <>
+                    <button
+                      type="button"
+                      disabled={!!uploadDocId}
+                      onClick={() => setTeamMenuOpen((prev) => !prev)}
+                      className={`tap-feedback w-full h-11 px-3 rounded-lg border bg-slate-50/80 hover:bg-white flex items-center justify-between gap-2 text-left transition-all ${
+                        teamMenuOpen
+                          ? 'border-blue-500 ring-3 ring-blue-500/15 bg-white'
+                          : 'border-slate-200/90'
+                      } disabled:opacity-60`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-7 h-7 rounded-lg ring-1 flex items-center justify-center shrink-0 ${activeTeamObj.badgeBg}`}
+                        >
+                          <ActiveTeamIcon className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-semibold text-slate-800 truncate">
+                            {activeTeamObj.label}
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronDown
+                        className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+                          teamMenuOpen ? 'rotate-180 text-blue-600' : ''
                         }`}
-                      >
-                        {l}
-                      </button>
-                    ))}
-                  </div>
+                      />
+                    </button>
+
+                    {teamMenuOpen && (
+                      <div className="absolute left-0 right-0 mt-1.5 z-40 bg-white border border-slate-200/90 rounded-lg shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16)] p-1.5 space-y-1">
+                        {allowedTeams.map((item) => {
+                          const ItemIcon = item.icon;
+                          const isSelected = item.value === team;
+                          return (
+                            <button
+                              key={item.value}
+                              type="button"
+                              onClick={() => {
+                                setTeam(item.value);
+                                setTeamMenuOpen(false);
+                              }}
+                              className={`tap-feedback w-full px-2.5 py-2 rounded-lg flex items-center justify-between gap-2.5 text-left transition-colors ${
+                                isSelected
+                                  ? 'bg-blue-50/90 text-blue-900'
+                                  : 'hover:bg-slate-50 text-slate-700'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className={`w-8 h-8 rounded-lg ring-1 flex items-center justify-center shrink-0 ${item.badgeBg}`}
+                                >
+                                  <ItemIcon className="w-4 h-4" />
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="text-xs font-semibold text-slate-900 truncate">
+                                    {item.label}
+                                  </div>
+                                  <div className="text-[10px] text-slate-400 truncate">
+                                    {item.desc}
+                                  </div>
+                                </div>
+                              </div>
+                              {isSelected && (
+                                <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
+                                  <Check className="w-3 h-3" />
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
                 ) : (
                   <select
                     disabled
-                    className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-100 text-xs font-medium text-slate-500"
+                    className="w-full h-11 px-3 rounded-lg border border-slate-200 bg-slate-100 text-xs font-medium text-slate-500"
                   >
                     <option>No teams available</option>
                   </select>
                 )}
               </div>
 
+              {/* Bill Date Picker */}
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
                   Bill Date
                 </label>
                 <input
@@ -505,7 +657,7 @@ export default function UploadPage() {
                   value={date}
                   disabled={!!uploadDocId}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full sm:w-64 h-10 px-3 rounded-lg border border-slate-200/90 bg-slate-50/75 text-xs sm:text-[13px] font-medium text-slate-800 focus:bg-white focus:border-blue-500 outline-none transition-colors"
+                  className="w-full h-11 px-3 rounded-lg border border-slate-200/90 bg-slate-50/80 text-[13px] font-semibold text-slate-800 focus:bg-white focus:border-blue-500 focus:ring-3 focus:ring-blue-500/15 outline-none transition-all"
                 />
               </div>
             </div>
@@ -515,27 +667,24 @@ export default function UploadPage() {
 
           {/* Step 2: Camera & Gallery Capture */}
           <div className="relative">
-            <div className="flex items-start justify-between gap-2 mb-3">
-              <div>
-                <h2 className="text-sm sm:text-[15px] font-semibold text-slate-900">
-                  2. Capture or Pick Pages
-                </h2>
-              
-              </div>
-              <span className="text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200/70 px-2.5 py-1 rounded-full shrink-0 tabular-nums">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="text-sm sm:text-[15px] font-semibold text-slate-900">
+                2. Capture or Pick Pages
+              </h2>
+              <span className="text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200/70 px-2.5 py-0.5 rounded-full shrink-0 tabular-nums">
                 {pages.length} / 50
               </span>
             </div>
 
-            {/* Dual Action Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Mobile-first Dual Action Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
                 disabled={!!uploadDocId || busy}
                 onClick={startCamera}
-                className="tap-feedback group rounded-lg bg-linear-to-br from-blue-600 to-blue-700 hover:from-blue-600 hover:to-blue-800 text-white p-4 flex items-center sm:flex-col sm:justify-center gap-3 sm:gap-2 shadow-[0_8px_20px_-8px_rgba(37,99,235,0.5)] disabled:opacity-50 transition-all"
+                className="tap-feedback group rounded-lg bg-linear-to-br from-blue-600 to-blue-700 hover:from-blue-600 hover:to-blue-800 text-white p-3.5 sm:p-4 flex items-center sm:flex-col sm:justify-center gap-3 sm:gap-2 shadow-[0_8px_20px_-8px_rgba(37,99,235,0.5)] disabled:opacity-50 transition-all"
               >
-                <div className="w-10 h-10 rounded-lg bg-white/15 backdrop-blur-xs flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
                   <Camera className="w-5 h-5 text-white" />
                 </div>
                 <div className="text-left sm:text-center">
@@ -546,7 +695,7 @@ export default function UploadPage() {
                 </div>
               </button>
 
-              <label className="tap-feedback cursor-pointer rounded-lg border border-dashed border-slate-300 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/35 p-4 flex items-center sm:flex-col sm:justify-center gap-3 sm:gap-2 transition-all">
+              <label className="tap-feedback cursor-pointer rounded-lg border border-dashed border-slate-300 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/35 p-3.5 sm:p-4 flex items-center sm:flex-col sm:justify-center gap-3 sm:gap-2 transition-all">
                 <div className="w-10 h-10 rounded-lg bg-white border border-slate-200/85 text-blue-600 flex items-center justify-center shrink-0 shadow-2xs">
                   <ImagePlus className="w-5 h-5" />
                 </div>
@@ -580,14 +729,14 @@ export default function UploadPage() {
                 </span>
                 {pages.length > 1 && (
                   <span className="text-[11px] text-slate-400">
-                    Use arrows to reorder pages
+                    Use arrows to reorder
                   </span>
                 )}
               </div>
 
               {pages.length === 0 ? (
-                <div className="rounded-lg border border-slate-200/75 bg-slate-50/65 py-9 px-4 flex flex-col items-center justify-center text-center">
-                  <div className="w-10 h-10 rounded-lg bg-white border border-slate-200/80 text-slate-400 flex items-center justify-center mb-2.5">
+                <div className="rounded-lg border border-slate-200/75 bg-slate-50/65 py-8 px-4 flex flex-col items-center justify-center text-center">
+                  <div className="w-10 h-10 rounded-lg bg-white border border-slate-200/80 text-slate-400 flex items-center justify-center mb-2">
                     <Camera className="w-5 h-5" />
                   </div>
                   <div className="text-xs font-semibold text-slate-700">No pages captured yet</div>
@@ -659,13 +808,13 @@ export default function UploadPage() {
             </div>
           </div>
 
-          {/* Action Footer */}
-          <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
+          {/* Desktop Action Footer */}
+          <div className="hidden sm:flex pt-4 border-t border-slate-100 items-center justify-end gap-2.5">
             <button
               type="button"
               disabled={!pages.length || busy || !allowedTeams.length}
               onClick={upload}
-              className="tap-feedback px-5 py-2.5 rounded-lg bg-linear-to-b from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 shadow-[0_4px_12px_-2px_rgba(16,185,129,0.4)] disabled:opacity-50 transition-all tabular-nums"
+              className="tap-feedback px-5 py-2.5 rounded-lg bg-linear-to-b from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white text-[13px] font-semibold flex items-center justify-center gap-2 shadow-[0_4px_12px_-2px_rgba(16,185,129,0.4)] disabled:opacity-50 transition-all tabular-nums"
             >
               {busy ? (
                 <>
@@ -710,7 +859,8 @@ export default function UploadPage() {
               One Bill, One Record
             </h3>
             <p className="relative text-xs text-slate-500 mt-1.5 leading-relaxed">
-              All captured pages stay grouped inside a single document record and activate automatically once uploaded.
+              All captured pages stay grouped inside a single document record and activate
+              automatically once uploaded.
             </p>
             <ul className="relative mt-3.5 space-y-2 text-xs text-slate-600">
               <li className="flex items-center gap-2">
@@ -734,11 +884,44 @@ export default function UploadPage() {
               <span>Pro Scanning Tip</span>
             </div>
             <p className="text-xs text-amber-900/85 mt-1.5 leading-relaxed">
-              Place the bill on a flat desk in good lighting. Keep all four corners inside the camera frame for sharp text.
+              Place the bill on a flat desk in good lighting. Keep all four corners inside the
+              camera frame for sharp text.
             </p>
           </div>
         </aside>
       </div>
+
+      {/* Mobile Sticky Upload Bar (just above bottom nav) */}
+      {pages.length > 0 && (
+        <div className="sm:hidden fixed inset-x-0 bottom-16 z-30 px-3 pb-2 pointer-events-none">
+          <div className="pointer-events-auto bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-lg p-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] flex items-center justify-between gap-3">
+            <div className="pl-1.5 min-w-0">
+              <div className="text-xs font-bold text-slate-900 truncate">
+                {activeTeamObj.label} · {pages.length} Page{pages.length === 1 ? '' : 's'}
+              </div>
+              <div className="text-[10px] text-slate-500 truncate">{date}</div>
+            </div>
+            <button
+              type="button"
+              disabled={!pages.length || busy || !allowedTeams.length}
+              onClick={upload}
+              className="tap-feedback shrink-0 px-4 py-2.5 rounded-lg bg-linear-to-b from-emerald-500 to-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_4px_12px_-2px_rgba(16,185,129,0.45)] disabled:opacity-50 tabular-nums"
+            >
+              {busy ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{progress}%</span>
+                </>
+              ) : (
+                <>
+                  <UploadCloud className="w-4 h-4" />
+                  <span>{uploadDocId ? 'Continue' : 'Upload'}</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
