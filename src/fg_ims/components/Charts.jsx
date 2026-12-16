@@ -75,7 +75,7 @@ export function HorizontalBars({ rows = [], labelKey, valueKey, secondaryKey, se
         const val = Number(r[valueKey] || 0);
         const pct = Math.max(2, (val / max) * 100);
         return (
-          <div key={`${r[labelKey] || i}-${i}`} className="py-2 first:pt-0 last:pb-0">
+          <div key={`${r[labelKey] || i}-${i}`} className="py-2 first:pt-0 last:pb-0" title={`${r[labelKey] || "—"} · ${fmt(val)} units${secondaryKey && r[secondaryKey] != null ? ` · ${fmt(r[secondaryKey])} ${secondaryLabel}` : ""}`}>
             <div className="mb-1 flex items-center justify-between gap-2 text-xs">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded bg-slate-100 text-[10px] font-bold text-slate-600 tabular-nums">
@@ -94,7 +94,7 @@ export function HorizontalBars({ rows = [], labelKey, valueKey, secondaryKey, se
                 <b className="font-bold text-slate-900">{fmt(val)}</b>
               </div>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-slate-100">
+            <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-slate-100" title={`${r[labelKey] || "—"} · ${fmt(val)} units${secondaryKey && r[secondaryKey] != null ? ` · ${fmt(r[secondaryKey])} ${secondaryLabel}` : ""}`}>
               <div className={`h-full rounded-[2px] ${barColor}`} style={{ width: `${pct}%` }} />
             </div>
           </div>

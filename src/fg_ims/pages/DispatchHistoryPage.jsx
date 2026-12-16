@@ -1,11 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { RefreshCw, Search, Download, X, Truck, PackageCheck, MapPin } from "lucide-react";
-import { getFGIMS, errorMessage, rowsOf, retryDispatchSheet } from "../api/fgImsApi";
+import { getFGIMS, errorMessage, rowsOf, retryDispatchSheet, downloadLegacyDispatchTemplate, uploadLegacyDispatchFile, getLegacyDispatchImportStatus } from "../api/fgImsApi";
 import { daysAgoISO, todayISO, fmt, dateLabel, exportRowsToCsv } from "../components/fgimsUtils";
 import { PageTitle, Panel, Spinner, ErrorState, DataTable, btnSecondary, btnPrimary, inputClass, selectClass, PageControls, Metric } from "../components/FGIMSUI";
+import { useAuth } from "../../context/AuthContext";
+import { canDispatch } from "../components/fgimsUtils";
 
 export default function DispatchHistoryPage() {
+  const { user } = useAuth();
+  const canImportLegacy = canDispatch(user);
   const [from, setFrom] = useState(daysAgoISO(29));
   const [to, setTo] = useState(todayISO());
   const [searchInput, setSearchInput] = useState("");
@@ -16,6 +20,8 @@ export default function DispatchHistoryPage() {
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const fileRef = useRef(null);
   const [error, setError] = useState("");
   const PAGE_SIZE = 50;
 
@@ -66,6 +72,38 @@ export default function DispatchHistoryPage() {
   const pageUnits = useMemo(() => items.reduce((acc, x) => acc + Number(x.quantity || 0), 0), [items]);
   const pageParties = useMemo(() => new Set(items.map((x) => x.party_name).filter(Boolean)).size, [items]);
 
+  const downloadTemplate = async () => {
+    try { await downloadLegacyDispatchTemplate(); }
+    catch (e) { toast.error(errorMessage(e)); }
+  };
+
+  const importLegacy = async (file) => {
+    if (!file) return;
+    setImporting(true);
+    const toastId = toast.loading("Uploading legacy dispatch Excel...");
+    try {
+      const queued = await uploadLegacyDispatchFile(file);
+      toast.loading("Import queued. Processing old dispatch rows in the background...", { id: toastId });
+      let result = queued;
+      const deadline = Date.now() + 5 * 60 * 1000;
+      while (Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 2500));
+        result = await getLegacyDispatchImportStatus(queued.id);
+        if (result.status === "COMPLETED") break;
+        if (result.status === "FAILED") throw new Error(result.error_message || "Legacy import failed.");
+        toast.loading(`Import ${String(result.status || "QUEUED").toLowerCase()} · ${result.rows_read || 0} rows scanned`, { id: toastId });
+      }
+      if (result.status === "COMPLETED") {
+        toast.success(`Import complete · ${result.created || 0} added · ${result.updated || 0} updated · ${result.unchanged || 0} unchanged · ${result.skipped || 0} skipped`, { id: toastId, duration: 8000 });
+        if (result.errors?.length) toast.error(`First skipped row: ${result.errors[0].row} · ${result.errors[0].error}`, { duration: 9000 });
+        load();
+      } else {
+        toast.loading(`Import is still queued/processing (Job #${queued.id}). You can refresh this page to check again.`, { id: toastId, duration: 10000 });
+      }
+    } catch (e) { toast.error(errorMessage(e), { id: toastId, duration: 8000 }); }
+    finally { setImporting(false); if (fileRef.current) fileRef.current.value = ""; }
+  };
+
   const retrySheet = async (dispatchId) => {
     try {
       await retryDispatchSheet(dispatchId);
@@ -78,9 +116,10 @@ export default function DispatchHistoryPage() {
 
   const exportPage = () => {
     exportRowsToCsv(
-      ["Date", "Dispatch Ref", "Order ID", "Party", "Product", "Qty", "Location", "Remarks", "Sheet Status"],
+      ["Date", "Source Timestamp", "Dispatch Ref", "Order ID", "Party", "Product", "Qty", "Location", "Remarks", "Sheet Status"],
       items.map((r) => [
         r.dispatch_date,
+        r.source_timestamp || "",
         r.dispatch_no,
         r.order_id,
         r.party_name,
@@ -105,6 +144,15 @@ export default function DispatchHistoryPage() {
             <button type="button" className={btnSecondary} onClick={load} disabled={loading}>
               <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh
             </button>
+            {canImportLegacy && <>
+              <button type="button" className={btnSecondary} onClick={downloadTemplate}>
+                <Download size={13} /> Excel Template
+              </button>
+              <input ref={fileRef} type="file" accept=".xlsx,.xlsm" className="hidden" onChange={e => importLegacy(e.target.files?.[0])} />
+              <button type="button" className={btnSecondary} onClick={() => fileRef.current?.click()} disabled={importing}>
+                {importing ? <RefreshCw size={13} className="animate-spin"/> : <Download size={13}/>} Import Old Dispatch
+              </button>
+            </>}
             <button type="button" className={btnSecondary} onClick={exportPage} disabled={!items.length}>
               <Download size={13} /> Export CSV
             </button>
@@ -214,6 +262,7 @@ export default function DispatchHistoryPage() {
                 },
                 { key: "party_name", label: "Party" },
                 { key: "product_name", label: "Product" },
+                { key: "source_timestamp", label: "Source Time", render: (v) => v ? new Date(v).toLocaleString("en-IN") : "—", nowrap: true },
                 {
                   key: "quantity",
                   label: "Qty",

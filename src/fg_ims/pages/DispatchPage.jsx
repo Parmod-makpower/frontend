@@ -99,11 +99,14 @@ export default function DispatchPage() {
   const [pendingOrders, setPendingOrders] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showOptions, setShowOptions] = useState(false);
+  const [activeOptionIndex, setActiveOptionIndex] = useState(0);
 
   const dropdownRef = useRef(null);
+  const orderInputRef = useRef(null);
   const searchTimer = useRef(null);
+  const searchRequestRef = useRef(0);
 
-  const [stockMap, setStockMap] = useState({});
+  const stockMap = {};
   const [selectedLocation, setSelectedLocation] = useState("Delhi");
   const [searchLoading, setSearchLoading] = useState(false);
 
@@ -139,7 +142,7 @@ export default function DispatchPage() {
     try {
       const orderResult = await getFGIMS("pending", {
         page: 1,
-        page_size: 50,
+        page_size: 15,
       });
 
       const orderRows = rowsOf(orderResult);
@@ -169,28 +172,25 @@ export default function DispatchPage() {
   // API is not called on every keypress.
   useEffect(() => {
     const search = getServerSearchTerm(orderNo);
+    const requestId = ++searchRequestRef.current;
 
     if (!search) return;
 
     clearTimeout(searchTimer.current);
-
     searchTimer.current = setTimeout(async () => {
       setSearchLoading(true);
-
       try {
-        const result = await getFGIMS("pending", {
-          search,
-          page: 1,
-          page_size: 50,
-        });
-
-        setPendingOrders(rowsOf(result));
+        const result = await getFGIMS("pending", { search, page: 1, page_size: 20 });
+        if (requestId === searchRequestRef.current) {
+          setPendingOrders(rowsOf(result));
+          setActiveOptionIndex(0);
+        }
       } catch (e) {
-        toast.error(errorMessage(e));
+        if (requestId === searchRequestRef.current) toast.error(errorMessage(e));
       } finally {
-        setSearchLoading(false);
+        if (requestId === searchRequestRef.current) setSearchLoading(false);
       }
-    }, 350);
+    }, 220);
 
     return () => clearTimeout(searchTimer.current);
   }, [orderNo]);
@@ -199,22 +199,7 @@ export default function DispatchPage() {
     return () => clearTimeout(searchTimer.current);
   }, []);
 
-  // Existing live stock integration.
-  useEffect(() => {
-    getFGIMS("balances", { page_size: 2000 })
-      .then((res) => {
-        const map = {};
 
-        for (const row of rowsOf(res)) {
-          map[String(row.product_id)] =
-            (map[String(row.product_id)] || 0) +
-            Number(row.quantity || 0);
-        }
-
-        setStockMap(map);
-      })
-      .catch(() => {});
-  }, []);
 
   const filteredOrders = useMemo(() => {
     const term = orderNo
@@ -251,6 +236,25 @@ export default function DispatchPage() {
       .slice(0, 20);
   }, [orderNo, pendingOrders]);
 
+  const handleOrderSearchKeyDown = (event) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setShowOptions(true);
+      setActiveOptionIndex(index => Math.min(index + 1, Math.max(filteredOrders.length - 1, 0)));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setShowOptions(true);
+      setActiveOptionIndex(index => Math.max(index - 1, 0));
+    } else if (event.key === "Enter") {
+      if (showOptions && filteredOrders[activeOptionIndex]) {
+        event.preventDefault();
+        selectOrder(filteredOrders[activeOptionIndex]);
+      }
+    } else if (event.key === "Escape") {
+      setShowOptions(false);
+    }
+  };
+
   const selectOrder = (order) => {
     setSelectedOrder(order);
 
@@ -267,6 +271,7 @@ export default function DispatchPage() {
     );
 
     setShowOptions(false);
+    setActiveOptionIndex(0);
     setQty({});
     setRemarks(order.remarks || "");
   };
@@ -725,12 +730,15 @@ export default function DispatchPage() {
                     />
 
                     <input
+                      ref={orderInputRef}
                       value={orderNo}
-                      onFocus={() => setShowOptions(true)}
+                      onFocus={() => { setShowOptions(true); setActiveOptionIndex(0); }}
+                      onKeyDown={handleOrderSearchKeyDown}
                       onChange={(e) => {
                         const value = e.target.value;
                         setOrderNo(value);
                         setSelectedOrder(null);
+                        setActiveOptionIndex(0);
                         setShowOptions(true);
 
                         if (!value.trim()) {
@@ -777,12 +785,15 @@ export default function DispatchPage() {
                   {showOptions && (
                     <div className="absolute right-0 z-40 mt-1 max-h-72 w-72 overflow-y-auto rounded border border-slate-300 bg-white shadow-xl sm:w-80">
                       {filteredOrders.length ? (
-                        filteredOrders.map((order) => (
+                        filteredOrders.map((order, optionIndex) => (
                           <button
                             type="button"
                             key={order.crm_order_id}
+                            role="option"
+                            aria-selected={optionIndex === activeOptionIndex}
+                            onMouseEnter={() => setActiveOptionIndex(optionIndex)}
                             onClick={() => selectOrder(order)}
-                            className="flex w-full items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-left last:border-0 hover:bg-blue-50"
+                            className={`flex w-full items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-left last:border-0 ${optionIndex === activeOptionIndex ? "bg-blue-50" : "hover:bg-blue-50"}`}
                           >
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">

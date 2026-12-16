@@ -9,6 +9,9 @@ export const FGIMS_ENDPOINTS = {
   notInStock: `${ROOT}not-in-stock/`,
   dispatches: `${ROOT}dispatches/`,
   createDispatch: `${ROOT}dispatches/create/`,
+  legacyTemplate: `${ROOT}dispatches/legacy-template/`,
+  legacyImport: `${ROOT}dispatches/legacy-import/`,
+  legacyImportStatus: (id) => `${ROOT}dispatches/legacy-import/${id}/`,
   retrySheet: (id) => `${ROOT}dispatches/${id}/retry-sheet/`,
   inout: `${ROOT}inout/`,
   receivedFrom: `${ROOT}received-from/`,
@@ -34,3 +37,24 @@ export const errorMessage = (error) => {
 };
 
 export const retryDispatchSheet = async (id) => (await API.post(FGIMS_ENDPOINTS.retrySheet(id))).data;
+
+export const downloadLegacyDispatchTemplate = async () => {
+  const response = await API.get(FGIMS_ENDPOINTS.legacyTemplate, { responseType: "blob" });
+  const url = window.URL.createObjectURL(response.data);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "fg-ims-legacy-dispatch-template.xlsx";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.URL.revokeObjectURL(url);
+};
+
+export const uploadLegacyDispatchFile = async (file) => {
+  const form = new FormData();
+  form.append("file", file);
+  return (await API.post(FGIMS_ENDPOINTS.legacyImport, form, { timeout: 0 })).data;
+};
+
+export const getLegacyDispatchImportStatus = async (id) =>
+  (await API.get(FGIMS_ENDPOINTS.legacyImportStatus(id))).data;

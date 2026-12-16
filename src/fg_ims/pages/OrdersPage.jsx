@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ClipboardList, PackageCheck, PackageX, IndianRupee, RefreshCw, Search } from "lucide-react";
 import { getFGIMS, rowsOf, errorMessage } from "../api/fgImsApi";
 import { fmt, todayISO, daysAgoISO } from "../components/fgimsUtils";
-import { PageTitle, Panel, Spinner, ErrorState, Metric, PageControls, btnSecondary, btnPrimary, inputClass } from "../components/FGIMSUI";
+import { PageTitle, Panel, Spinner, ErrorState, Metric, PageControls, btnSecondary, btnPrimary, inputClass, DataTable } from "../components/FGIMSUI";
 import { OrdersCombinedChart, HorizontalBars } from "../components/Charts";
 
 const PAGE_SIZE = 50;
@@ -61,26 +61,22 @@ export default function OrdersPage() {
         <Panel title="Top Parties · Pending Quantity" subtitle="Parties with the highest outstanding units"><HorizontalBars rows={data?.parties||[]} labelKey="party_name" valueKey="balance_quantity" secondaryKey="orders" secondaryLabel="orders" tone="orange" limit={10}/></Panel>
       </div>
       <Panel className="mt-4" title={`CRM Order Register · ${fmt(data?.count||0)} item lines`} subtitle="Each row is one CRM verified order item. Balance = ordered quantity − cumulative dispatch quantity.">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1120px] text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500"><tr>
-              {["Item Name","Qty","AMT","Date","Party Name","Dispatched","Remarks & Timestamp","ID","Balance / Not In Stock"].map(h=><th key={h} className="whitespace-nowrap px-3 py-2.5 font-bold">{h}</th>)}
-            </tr></thead>
-            <tbody>{rows.map(row=><tr key={row.id} className="border-t hover:bg-slate-50">
-              <td className="px-3 py-2.5 font-semibold text-slate-800">{row.item_name}<div className="text-[10px] text-slate-400">Product #{row.product_id}</div></td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{fmt(row.quantity)}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{money(row.amount)}</td>
-              <td className="whitespace-nowrap px-3 py-2.5">{row.date}</td>
-              <td className="px-3 py-2.5"><div className="font-semibold">{row.party_name}</div><div className="text-[10px] text-slate-400">{row.crm_name}</div></td>
-              <td className="px-3 py-2.5 text-right font-semibold text-emerald-700 tabular-nums">{fmt(row.dispatched_quantity)}</td>
-              <td className="max-w-[220px] px-3 py-2.5"><div className="truncate" title={row.remarks}>{row.remarks||"—"}</div><div className="whitespace-nowrap text-[10px] text-slate-400">{row.timestamp?new Date(row.timestamp).toLocaleString("en-IN"):"—"}</div></td>
-              <td className="whitespace-nowrap px-3 py-2.5"><span className="rounded bg-blue-50 px-2 py-1 font-mono font-bold text-blue-700">{row.order_number}</span><div className="mt-1 text-[10px] text-slate-400">CRM #{row.crm_order_id}</div></td>
-              <td className="px-3 py-2.5 text-right font-extrabold text-orange-700 tabular-nums">{fmt(row.balance)}</td>
-            </tr>)}
-              {!rows.length&&<tr><td colSpan={9} className="p-10 text-center text-slate-400">No CRM verified orders found for this filter.</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          compact
+          rows={rows}
+          empty="No CRM verified orders found for this filter."
+          columns={[
+            { key: "item_name", label: "Item", render: (v, row) => <div><b className="text-slate-800">{v}</b><div className="text-[10px] text-slate-400">Product #{row.product_id}</div></div> },
+            { key: "quantity", label: "Qty", align: "right", render: v => fmt(v) },
+            { key: "amount", label: "Amount", align: "right", render: v => money(v) },
+            { key: "date", label: "Date", nowrap: true },
+            { key: "party_name", label: "Party", render: (v, row) => <div><b>{v}</b><div className="text-[10px] text-slate-400">{row.crm_name}</div></div> },
+            { key: "dispatched_quantity", label: "Dispatched", align: "right", render: v => <b className="text-emerald-700">{fmt(v)}</b> },
+            { key: "remarks", label: "Remarks / Timestamp", render: (v, row) => <div className="max-w-[220px]"><div className="truncate" title={v || "—"}>{v || "—"}</div><div className="whitespace-nowrap text-[10px] text-slate-400">{row.timestamp ? new Date(row.timestamp).toLocaleString("en-IN") : "—"}</div></div> },
+            { key: "order_number", label: "Order ID", nowrap: true, render: (v, row) => <div><b className="font-mono text-blue-700">{v}</b><div className="text-[10px] text-slate-400">CRM #{row.crm_order_id}</div></div> },
+            { key: "balance", label: "Balance", align: "right", render: v => <b className="text-orange-700">{fmt(v)}</b> },
+          ]}
+        />
         <PageControls page={page} setPage={value=>setPage(typeof value==="function"?value(page):value)} count={Number(data?.count||0)} pageSize={PAGE_SIZE} loading={loading}/>
       </Panel>
     </>}
