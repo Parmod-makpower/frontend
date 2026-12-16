@@ -12,6 +12,7 @@ export const FGIMS_ENDPOINTS = {
   legacyTemplate: `${ROOT}dispatches/legacy-template/`,
   legacyImport: `${ROOT}dispatches/legacy-import/`,
   legacyImportStatus: (id) => `${ROOT}dispatches/legacy-import/${id}/`,
+  legacyImportStart: (id) => `${ROOT}dispatches/legacy-import/${id}/start/`,
   retrySheet: (id) => `${ROOT}dispatches/${id}/retry-sheet/`,
   inout: `${ROOT}inout/`,
   receivedFrom: `${ROOT}received-from/`,
@@ -58,3 +59,6 @@ export const uploadLegacyDispatchFile = async (file) => {
 
 export const getLegacyDispatchImportStatus = async (id) =>
   (await API.get(FGIMS_ENDPOINTS.legacyImportStatus(id))).data;
+
+export const startLegacyDispatchImport = async (id) =>
+  (await API.post(FGIMS_ENDPOINTS.legacyImportStart(id), {})).data;

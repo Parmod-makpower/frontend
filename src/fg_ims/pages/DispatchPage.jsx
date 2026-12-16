@@ -105,6 +105,8 @@ export default function DispatchPage() {
   const orderInputRef = useRef(null);
   const searchTimer = useRef(null);
   const searchRequestRef = useRef(0);
+  const searchCacheRef = useRef(new Map());
+  const qtyInputRefs = useRef([]);
 
   const stockMap = {};
   const [selectedLocation, setSelectedLocation] = useState("Delhi");
@@ -168,30 +170,42 @@ export default function DispatchPage() {
     loadData();
   }, [loadData]);
 
-  // Server-side search with debounce.
-  // API is not called on every keypress.
+  // Debounced server search with an in-memory query cache. Keep current options
+  // visible while the next query is loading to avoid flicker while typing.
   useEffect(() => {
     const search = getServerSearchTerm(orderNo);
     const requestId = ++searchRequestRef.current;
-
-    if (!search) return;
-
     clearTimeout(searchTimer.current);
+    if (!search || search.length < 2) {
+      setSearchLoading(false);
+      if (!search) setShowOptions(false);
+      return;
+    }
+    const cacheKey = search.trim().toLowerCase();
+    if (searchCacheRef.current.has(cacheKey)) {
+      setPendingOrders(searchCacheRef.current.get(cacheKey));
+      setActiveOptionIndex(0);
+      setShowOptions(true);
+      setSearchLoading(false);
+      return;
+    }
     searchTimer.current = setTimeout(async () => {
       setSearchLoading(true);
       try {
         const result = await getFGIMS("pending", { search, page: 1, page_size: 20 });
         if (requestId === searchRequestRef.current) {
-          setPendingOrders(rowsOf(result));
+          const found = rowsOf(result);
+          searchCacheRef.current.set(cacheKey, found);
+          setPendingOrders(found);
           setActiveOptionIndex(0);
+          setShowOptions(true);
         }
       } catch (e) {
         if (requestId === searchRequestRef.current) toast.error(errorMessage(e));
       } finally {
         if (requestId === searchRequestRef.current) setSearchLoading(false);
       }
-    }, 220);
-
+    }, 320);
     return () => clearTimeout(searchTimer.current);
   }, [orderNo]);
 
@@ -423,6 +437,7 @@ export default function DispatchPage() {
 
       setQty({});
       setRemarks("");
+      searchCacheRef.current.clear();
 
       const result = await getFGIMS("pending", {
         search: String(selectedOrder.crm_order_id),
@@ -613,16 +628,24 @@ export default function DispatchPage() {
 
                           <td className="border-r border-slate-200 bg-blue-50/30 px-2 py-1.5">
                             <input
-                              type="number"
-                              min="0"
-                              max={pending}
-                              step="1"
+                              ref={(node) => { qtyInputRefs.current[idx] = node; }}
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
                               value={val}
+                              onKeyDown={(event) => {
+                                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                  event.preventDefault();
+                                  const nextIndex = event.key === "ArrowDown" ? idx + 1 : idx - 1;
+                                  qtyInputRefs.current[nextIndex]?.focus();
+                                  qtyInputRefs.current[nextIndex]?.select();
+                                }
+                              }}
                               onChange={(e) =>
                                 setQty((current) => ({
                                   ...current,
                                   [item.crm_order_item_id]:
-                                    e.target.value,
+                                    e.target.value.replace(/[^0-9]/g, ""),
                                 }))
                               }
                               placeholder="0"
