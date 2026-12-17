@@ -25,7 +25,7 @@ import toast from 'react-hot-toast';
 import { documentsApi } from '../api/documentsApi';
 import { useDocumentDashboard } from '../hooks/useDocuments';
 import { preparePage, putToR2 } from '../utils/imageTools';
-import { getDrafts, saveDraft, removeDraft } from '../utils/drafts';
+import { savePendingDraft, loadPendingDraft, clearPendingDraft } from '../utils/pendingDraftCache';
 import MobilePageHeader from '../../components/MobilePageHeader';
 
 const teams = [
@@ -44,7 +44,6 @@ const documentTypeForTeam = (value) => ({
 }[value] || 'SALES');
 
 const today = () => new Date().toISOString().slice(0, 10);
-const CACHE_ID = 'active-capture-cache';
 
 export default function UploadPage() {
   const [team, setTeam] = useState('SALES');
@@ -57,6 +56,7 @@ export default function UploadPage() {
 
   const [date, setDate] = useState(today());
   const [pages, setPages] = useState([]);
+  const pagesRef = useRef([]);
   const [camera, setCamera] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [flashing, setFlashing] = useState(false);
@@ -64,13 +64,34 @@ export default function UploadPage() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadDocId, setUploadDocId] = useState(null);
-  const [cacheReady, setCacheReady] = useState(false);
   const [previewIdx, setPreviewIdx] = useState(null);
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const dropdownRef = useRef(null);
   const nav = useNavigate();
+
+  // Keep captured, compressed photos on this device across refreshes until upload or manual deletion.
+  useEffect(() => {
+    let active = true;
+    loadPendingDraft().then((draft) => {
+      if (!active || !draft?.pages?.length) return;
+      const restoredPages = draft.pages.map((item) => ({ ...item, preview: URL.createObjectURL(item.webp) }));
+      pagesRef.current = restoredPages;
+      setPages(restoredPages);
+      setTeam(draft.team || 'SALES');
+      setDate(draft.date || today());
+      setUploadDocId(draft.uploadDocId || null);
+      toast('Pending photos restored from this device.', { icon: '📷' });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  async function persistDraft(nextPages, nextTeam = team, nextDate = date, nextDocId = uploadDocId) {
+    if (!nextPages.length) return clearPendingDraft();
+    return savePendingDraft({ team: nextTeam, date: nextDate, uploadDocId: nextDocId,
+      pages: nextPages.map(({ id, name, webp, width, height }) => ({ id, name, webp, width, height })) });
+  }
 
   // Close custom dropdown when tapping outside
   useEffect(() => {
@@ -87,52 +108,7 @@ export default function UploadPage() {
     };
   }, []);
 
-  // Restore saved draft silently (NO top toast popup)
-  useEffect(() => {
-    let mounted = true;
-    getDrafts()
-      .then((items) => {
-        if (!mounted) return;
-        const cached =
-          items.find((item) => item.id === CACHE_ID) ||
-          items.sort((a, b) => b.createdAt - a.createdAt)[0];
-        if (cached?.pages?.length) {
-          setTeam(cached.team || 'SALES');
-          setDate(cached.date || today());
-          setUploadDocId(cached.uploadDocId || null);
-          setPages(
-            cached.pages.map((page) => ({
-              ...page,
-              webp: page.webp,
-              preview: URL.createObjectURL(page.webp),
-            }))
-          );
-        }
-        setCacheReady(true);
-      })
-      .catch(() => setCacheReady(true));
-    return () => {
-      mounted = false;
-      stopCamera();
-    };
-  }, []);
-
-  // Keep device cache synced automatically
-  useEffect(() => {
-    if (!cacheReady) return;
-    if (!pages.length) {
-      removeDraft(CACHE_ID).catch(() => {});
-      return;
-    }
-    saveDraft({
-      id: CACHE_ID,
-      team,
-      date,
-      uploadDocId,
-      createdAt: Date.now(),
-      pages: pages.map(({ id, name, webp }) => ({ id, name, webp })),
-    }).catch(() => toast.error('Device storage is full. Please upload your pages.'));
-  }, [pages, team, date, uploadDocId, cacheReady]);
+  useEffect(() => () => stopCamera(), []);
 
   useEffect(() => {
     if (allowedTeams.length && !allowedTeams.some((t) => t.value === team)) {
@@ -207,14 +183,12 @@ export default function UploadPage() {
     }
     try {
       const prepared = await preparePage(file);
-      setPages((old) => {
-        if (old.length >= 50) {
-          URL.revokeObjectURL(prepared.preview);
-          toast.error('A document can contain up to 50 pages.');
-          return old;
-        }
-        return [...old, { ...prepared, id: crypto.randomUUID(), name: file.name }];
-      });
+      const item = { ...prepared, id: crypto.randomUUID(), name: file.name };
+      const next = [...pagesRef.current, item];
+      if (next.length > 50) { URL.revokeObjectURL(prepared.preview); toast.error('A document can contain up to 50 pages.'); return; }
+      await persistDraft(next);
+      pagesRef.current = next;
+      setPages(next);
     } catch (e) {
       toast.error(e.message);
     }
@@ -230,7 +204,9 @@ export default function UploadPage() {
     }
 
     const updatedPages = pages.filter((_, n) => n !== i);
+    pagesRef.current = updatedPages;
     setPages(updatedPages);
+    await persistDraft(updatedPages);
 
     if (previewIdx === i) {
       setPreviewIdx(null);
@@ -238,30 +214,12 @@ export default function UploadPage() {
       setPreviewIdx(previewIdx - 1);
     }
 
-    try {
-      if (updatedPages.length === 0) {
-        await removeDraft(CACHE_ID);
-      } else {
-        await saveDraft({
-          id: CACHE_ID,
-          team,
-          date,
-          uploadDocId,
-          createdAt: Date.now(),
-          pages: updatedPages.map(({ id, name, webp }) => ({ id, name, webp })),
-        });
-      }
-    } catch {}
   }
 
-  function move(i, delta) {
-    setPages((old) => {
-      const a = [...old];
-      const j = i + delta;
-      if (j < 0 || j >= a.length) return a;
-      [a[i], a[j]] = [a[j], a[i]];
-      return a;
-    });
+  async function move(i, delta) {
+    const a = [...pages]; const j = i + delta;
+    if (j < 0 || j >= a.length) return;
+    [a[i], a[j]] = [a[j], a[i]]; pagesRef.current = a; setPages(a); await persistDraft(a);
   }
 
   async function upload() {
@@ -279,6 +237,7 @@ export default function UploadPage() {
         });
         documentId = created.id;
         setUploadDocId(documentId);
+        await persistDraft(pages, team, date, documentId);
       }
       const existing = await documentsApi.detail(documentId);
       const uploaded = new Set(
@@ -297,7 +256,6 @@ export default function UploadPage() {
           const session = await documentsApi.uploadUrl(documentId, current.pageNumber);
           await putToR2(session.uploads.webp, current.page.webp);
           await documentsApi.confirm(documentId, session.page_id, {
-            upload_session_id: session.upload_session_id,
             keys: { webp: session.uploads.webp.key },
           });
           completed += 1;
@@ -307,15 +265,16 @@ export default function UploadPage() {
       await Promise.all(Array.from({ length: Math.min(4, pending.length) }, () => worker()));
 
       toast.success('Document uploaded successfully');
-      await removeDraft(CACHE_ID).catch(() => {});
+      await clearPendingDraft();
       pages.forEach((p) => URL.revokeObjectURL(p.preview));
+      pagesRef.current = [];
       setPages([]);
       setUploadDocId(null);
       nav(`/documents/${documentId}`);
     } catch (e) {
       toast.error(e.response?.data?.detail || e.message || 'Upload failed. Please retry.');
       if (documentId) {
-        toast('Your captured pages remain saved on this device. Tap Continue Upload to retry.', {
+        toast('Your captured pages are still available on this screen. Tap Upload to retry.', {
           icon: 'ℹ️',
         });
       }
@@ -329,6 +288,10 @@ export default function UploadPage() {
     teams.find((t) => t.value === team) ||
     teams[0];
   const ActiveTeamIcon = activeTeamObj.icon;
+
+  useEffect(() => {
+    if (pages.length) persistDraft(pages, team, date, uploadDocId).catch(() => {});
+  }, [team, date]);
 
   return (
     <div className="space-y-4 pb-24 sm:pb-8">

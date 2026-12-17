@@ -17,10 +17,10 @@ export default function HomeRedirector() {
   else if (role === "ds") { return <Navigate to="/home" replace />; }
   else if (role === "asm") { return <Navigate to="/home" replace />; }
   else if (role === "ac") { return <Navigate to="/documents" replace />; }
-  else if (role === "rw") { return <Navigate to="/documents" replace />; }
-  else if (role === "rej") { return <Navigate to="/documents" replace />; }
-  else if (role === "dis") { return <Navigate to="/documents" replace />; }
-  else if (role === "pur") { return <Navigate to="/documents" replace />; }
+  else if (role === "rw") { return <Navigate to="/home" replace />; }
+  else if (role === "rej") { return <Navigate to="/home" replace />; }
+  else if (role === "dis") { return <Navigate to="/fg-ims" replace />; }
+  else if (role === "pur") { return <Navigate to="/home" replace />; }
   else if (role === "emp") { return <Navigate to="/home" replace />; }
   else if (role === "dlr") { return <Navigate to="/home" replace />; }
   else if (role === "hr") { return <Navigate to="/remarks" replace />; }

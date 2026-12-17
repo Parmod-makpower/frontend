@@ -2,7 +2,7 @@
 export async function preparePage(file) {
   if (!file) throw new Error('Please select or capture an image.');
   const bitmap = await createImageBitmap(file);
-  const max = 2400;
+  const max = 1900;
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
@@ -12,7 +12,7 @@ export async function preparePage(file) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close?.();
-  const webp = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.84));
+  const webp = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.78));
   if (!webp) throw new Error('WebP image processing failed. Please capture again.');
   return { webp, preview: URL.createObjectURL(webp), width: canvas.width, height: canvas.height };
 }

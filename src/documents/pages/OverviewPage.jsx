@@ -109,15 +109,6 @@ export default function OverviewPage() {
       onClick: () => go('/documents/list'),
     },
     {
-      label: 'Draft documents',
-      value: data?.draft_documents ?? 0,
-      sub: 'Pending action',
-      Icon: FolderClock,
-      iconWrap: 'bg-amber-50 text-amber-600 ring-1 ring-amber-100',
-      badge: 'text-amber-600 bg-amber-50',
-      onClick: () => go('/documents/list?status=DRAFT'),
-    },
-    {
       label: 'Archived',
       value: data?.archived_documents ?? 0,
       sub: 'Moved to archive',

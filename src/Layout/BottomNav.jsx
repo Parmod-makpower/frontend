@@ -90,6 +90,14 @@ export default function BottomNav() {
       { path: "/documents/upload", icon: <FaCamera />, label: "Camera" },
       { path: "/documents/list", icon: <FaPhotoFilm />, label: "Galary" },
     ],
+    PUR: [
+      { path: "/documents/upload", icon: <FaCamera />, label: "Camera" },
+      { path: "/documents/list", icon: <FaPhotoFilm />, label: "Galary" },
+    ],
+    RW: [
+      { path: "/documents/upload", icon: <FaCamera />, label: "Camera" },
+      { path: "/documents/list", icon: <FaPhotoFilm />, label: "Galary" },
+    ],
     ADMIN: [
       { path: "/schemes", icon: <FaGift />, label: "Schemes" },
       { path: "/all/orders-history", icon: <FaBox />, label: "Orders" },

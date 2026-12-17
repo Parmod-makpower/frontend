@@ -468,25 +468,7 @@ export default function DispatchPage() {
 
   return (
     <>
-      <PageTitle
-        eyebrow="DISPATCH ORDER SHEET"
-        title="Dispatch orders"
-        subtitle="Select a punched CRM verified order, enter the dispatch quantity, and submit."
-        actions={
-          <button
-            type="button"
-            className={btnSecondary}
-            onClick={loadData}
-            disabled={loading}
-          >
-            <RefreshCw
-              size={13}
-              className={loading ? "animate-spin" : ""}
-            />
-            Refresh Pending ({fmt(pendingOrders.length)})
-          </button>
-        }
-      />
+     
 
       {error && (
         <div className="mb-4">
@@ -548,23 +530,23 @@ export default function DispatchPage() {
                     <th className="w-12 border-r border-slate-300 px-2.5 py-2.5 text-center">
                       Sno.
                     </th>
-                    <th className="w-32 border-r border-slate-300 px-3 py-2.5">
+                    <th className="w-40 border-r border-slate-300 px-3 text-center py-2.5">
                       Category
                     </th>
-                    <th className="border-r border-slate-300 px-3 py-2.5">
+                    <th className="border-r border-slate-300 px-3 py-2.5 text-center">
                       FG Name
                     </th>
-                    <th className="w-24 border-r border-slate-300 px-2.5 py-2.5 text-right">
-                      Pending Qty
+                    <th className="w-24 border-r border-slate-300 px-2.5 py-2.5 text-center">
+                      Pending
                     </th>
-                    <th className="w-32 border-r border-slate-300 bg-blue-50/90 px-2.5 py-2.5 text-right text-blue-900">
+                    <th className="w-32 border-r border-slate-300 bg-blue-50/90 px-2.5 py-2.5 text-center text-blue-900">
                       Qty To Send
                     </th>
-                    <th className="w-24 border-r border-slate-300 bg-rose-50/80 px-2.5 py-2.5 text-right text-rose-900">
+                    <th className="w-24 border-r border-slate-300 bg-rose-50/80 px-2.5 py-2.5 text-center text-rose-900">
                       Live Stock
                     </th>
-                    <th className="w-24 bg-rose-50/80 px-2.5 py-2.5 text-right text-rose-900">
-                      Original Qty
+                    <th className="w-24 bg-rose-50/80 px-2.5 py-2.5 text-center text-rose-900">
+                      Original
                     </th>
                   </tr>
                 </thead>
@@ -601,32 +583,32 @@ export default function DispatchPage() {
                               : "hover:bg-slate-50"
                           }`}
                         >
-                          <td className="border-r border-slate-200 px-2.5 py-2 text-center font-semibold text-slate-500 tabular-nums">
+                          <td className="border-r border-slate-200 px-2.5  text-center font-semibold text-slate-500 tabular-nums">
                             {idx + 1}
                           </td>
 
-                          <td className="border-r border-slate-200 px-3 py-2 text-[11px] font-medium text-slate-600">
+                          <td className="border-r border-slate-200 px-3 text-center text-[11px] font-medium text-slate-600">
                             {item.category_name ||
                               item.category ||
                               "FG"}
                           </td>
 
-                          <td className="border-r border-slate-200 px-3 py-2">
+                          <td className="border-r border-slate-200 px-3 text-center ">
                             <b className="block font-semibold text-slate-900">
                               {item.product_name}
                             </b>
 
-                            <span className="text-[10px] text-slate-400">
+                            {/* <span className="text-[10px] text-slate-400">
                               SKU #{item.product_id} · Dispatched:{" "}
                               {fmt(item.dispatched_quantity)}
-                            </span>
+                            </span> */}
                           </td>
 
-                          <td className="border-r border-slate-200 px-2.5 py-2 text-right font-extrabold text-orange-700 tabular-nums">
+                          <td className="border-r border-slate-200 px-2.5  text-center font-extrabold text-orange-700 tabular-nums">
                             {fmt(pending)}
                           </td>
 
-                          <td className="border-r border-slate-200 bg-blue-50/30 px-2 py-1.5">
+                          <td className="border-r border-slate-200 bg-blue-50/30 py-0.5 ">
                             <input
                               ref={(node) => { qtyInputRefs.current[idx] = node; }}
                               type="text"
@@ -649,16 +631,16 @@ export default function DispatchPage() {
                                 }))
                               }
                               placeholder="0"
-                              className={`h-7 w-full rounded border px-2 text-right text-xs font-extrabold tabular-nums outline-none transition ${
+                              className={`h-6 w-full  text-center text-xs font-extrabold tabular-nums outline-none transition ${
                                 overPending
                                   ? "border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-500/20"
-                                  : "border-slate-300 bg-white text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                                  : "border-slate-300 bg-white text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-400"
                               }`}
                             />
                           </td>
 
                           <td
-                            className={`border-r border-slate-200 bg-rose-50/40 px-2.5 py-2 text-right font-bold tabular-nums ${
+                            className={`border-r border-slate-200 bg-rose-50/40 px-2.5 text-center font-bold tabular-nums ${
                               lowStock
                                 ? "text-rose-700"
                                 : "text-slate-700"
@@ -669,7 +651,7 @@ export default function DispatchPage() {
                               : "—"}
                           </td>
 
-                          <td className="bg-rose-50/40 px-2.5 py-2 text-right font-medium text-slate-600 tabular-nums">
+                          <td className="bg-rose-50/40 px-2.5 text-center font-medium text-slate-600 tabular-nums">
                             {fmt(item.order_quantity)}
                           </td>
                         </tr>
@@ -773,12 +755,7 @@ export default function DispatchPage() {
                       autoComplete="off"
                     />
 
-                    {searchLoading && (
-                      <span className="text-[10px] text-blue-600">
-                        Searching…
-                      </span>
-                    )}
-
+                    
                     {orderNo && (
                       <button
                         type="button"

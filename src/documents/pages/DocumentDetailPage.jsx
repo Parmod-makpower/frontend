@@ -41,8 +41,6 @@ const statusBadge = (status) => {
   switch (status) {
     case 'ACTIVE':
       return 'bg-emerald-50 text-emerald-700 border-emerald-200/80';
-    case 'DRAFT':
-      return 'bg-amber-50 text-amber-700 border-amber-200/80';
     case 'ARCHIVED':
       return 'bg-slate-100 text-slate-600 border-slate-200/80';
     default:
@@ -76,12 +74,11 @@ export default function DocumentDetailPage() {
     try {
       const d = await documentsApi.detail(id);
       setDoc(d);
-      const pairs = await Promise.all(
-        (d.pages || [])
-          .filter((p) => p.is_uploaded)
-          .map(async (p) => [p.id, await documentsApi.viewUrls(p.id)])
-      );
-      setUrls(Object.fromEntries(pairs));
+      setUrls(Object.fromEntries((d.pages || []).filter((p) => p.is_uploaded).map((p) => [p.id, {
+        webp_url: p.webp_url,
+        thumbnail_url: p.thumbnail_url || p.webp_url,
+        original_url: p.webp_url,
+      }])));
       if (!selected && d.pages?.length) {
         setSelected(d.pages.find((p) => p.is_uploaded)?.id || d.pages[0]?.id || null);
       }
@@ -122,7 +119,6 @@ export default function DocumentDetailPage() {
       await putToR2(session.uploads.webp, image.webp);
       const keys = { webp: session.uploads.webp.key };
       await documentsApi.replaceConfirm(selected, {
-        upload_session_id: session.upload_session_id,
         keys,
         reason,
       });
@@ -451,6 +447,8 @@ export default function DocumentDetailPage() {
                 )}
                 {urls[p.id]?.thumbnail_url || urls[p.id]?.webp_url ? (
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={urls[p.id].thumbnail_url || urls[p.id].webp_url}
                     alt={`Page ${p.page_number}`}
                     className="w-full h-full object-cover"
@@ -537,10 +535,13 @@ export default function DocumentDetailPage() {
                 <div className="divide-y divide-slate-100">
                   {selectedHistory.map((v) => (
                     <div key={v.id} className="py-2 flex items-start justify-between gap-2 text-xs">
-                      <div>
-                        <div className="font-semibold text-slate-800">Page {v.page_number || active?.page_number} · Version {v.version_number}</div>
-                        <div className="text-slate-500 mt-0.5">
-                          Replaced by {v.replaced_by_name || `User #${v.replaced_by}`} · {v.replacement_reason || 'Previous image'}
+                      <div className="min-w-0 flex items-start gap-2">
+                        {v.image_url ? <a href={v.image_url} target="_blank" rel="noreferrer" aria-label={`Open previous image version ${v.version_number}`}><img loading="lazy" decoding="async" src={v.image_url} alt={`Previous page version ${v.version_number}`} className="w-14 h-16 rounded-md border border-slate-200 object-cover bg-slate-50 shrink-0" /></a> : null}
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-800">Page {v.page_number || active?.page_number} · Version {v.version_number}</div>
+                          <div className="text-slate-500 mt-0.5">
+                            Replaced by {v.replaced_by_name || `User #${v.replaced_by}`} · {v.replacement_reason || 'Previous image'}
+                          </div>
                         </div>
                       </div>
                       <span className="text-[11px] text-slate-400 shrink-0">
