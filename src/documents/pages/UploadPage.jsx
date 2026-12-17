@@ -29,49 +29,19 @@ import { getDrafts, saveDraft, removeDraft } from '../utils/drafts';
 import MobilePageHeader from '../../components/MobilePageHeader';
 
 const teams = [
-  {
-    value: 'SALES',
-    label: 'Sales',
-    desc: 'Invoices & customer bills',
-    icon: Briefcase,
-    badgeBg: 'bg-blue-50 text-blue-600 ring-blue-100',
-  },
-  {
-    value: 'PURCHASE',
-    label: 'Purchase',
-    desc: 'Vendor & stock bills',
-    icon: ShoppingCart,
-    badgeBg: 'bg-indigo-50 text-indigo-600 ring-indigo-100',
-  },
-  {
-    value: 'REWORK',
-    label: 'Rework Ashutosh',
-    desc: 'Repair & alteration slips',
-    icon: Wrench,
-    badgeBg: 'bg-amber-50 text-amber-600 ring-amber-100',
-  },
-  {
-    value: 'REJECTION',
-    label: 'Customer Rejection',
-    desc: 'Rejected lot memos',
-    icon: XCircle,
-    badgeBg: 'bg-rose-50 text-rose-600 ring-rose-100',
-  },
-  {
-    value: 'RETURN',
-    label: 'Vender Rejection',
-    desc: 'Rejected lot memos',
-    icon: RotateCcw,
-    badgeBg: 'bg-purple-50 text-purple-600 ring-purple-100',
-  },
-  {
-    value: 'OTHER',
-    label: 'Production',
-    desc: 'Miscellaneous records',
-    icon: Layers,
-    badgeBg: 'bg-slate-100 text-slate-600 ring-slate-200',
-  },
+  { value: 'PURCHASE_FG', label: 'Purchase FG', desc: 'Finished goods purchase bills', icon: ShoppingCart, badgeBg: 'bg-indigo-50 text-indigo-600 ring-indigo-100' },
+  { value: 'PURCHASE_STORE', label: 'Purchase Store', desc: 'Store purchase bills', icon: ShoppingCart, badgeBg: 'bg-violet-50 text-violet-600 ring-violet-100' },
+  { value: 'REWORK', label: 'Rework', desc: 'Repair & alteration slips', icon: Wrench, badgeBg: 'bg-amber-50 text-amber-600 ring-amber-100' },
+  { value: 'VENDOR_REJECTION', label: 'Vender Rejection', desc: 'Vendor rejection records', icon: RotateCcw, badgeBg: 'bg-purple-50 text-purple-600 ring-purple-100' },
+  { value: 'CUSTOMER_REJECTION', label: 'Customer Rejection', desc: 'Customer rejection records', icon: XCircle, badgeBg: 'bg-rose-50 text-rose-600 ring-rose-100' },
+  { value: 'PRODUCTION', label: 'Production', desc: 'Production records', icon: Layers, badgeBg: 'bg-slate-100 text-slate-600 ring-slate-200' },
+  { value: 'SALES', label: 'Sales', desc: 'Invoices & customer bills', icon: Briefcase, badgeBg: 'bg-blue-50 text-blue-600 ring-blue-100' },
 ];
+const documentTypeForTeam = (value) => ({
+  PURCHASE_FG: 'PURCHASE', PURCHASE_STORE: 'PURCHASE',
+  VENDOR_REJECTION: 'REJECTION', CUSTOMER_REJECTION: 'REJECTION',
+  PRODUCTION: 'OTHER', REWORK: 'REWORK', SALES: 'SALES',
+}[value] || 'SALES');
 
 const today = () => new Date().toISOString().slice(0, 10);
 const CACHE_ID = 'active-capture-cache';
@@ -80,6 +50,7 @@ export default function UploadPage() {
   const [team, setTeam] = useState('SALES');
   const [teamMenuOpen, setTeamMenuOpen] = useState(false);
   const { data: capabilities } = useDocumentDashboard();
+  const canChooseTeam = !!(capabilities?.is_admin || capabilities?.is_account_member);
   const allowedTeams = teams.filter((t) =>
     (capabilities?.upload_teams || []).includes(t.value)
   );
@@ -167,7 +138,10 @@ export default function UploadPage() {
     if (allowedTeams.length && !allowedTeams.some((t) => t.value === team)) {
       setTeam(allowedTeams[0].value);
     }
-  }, [allowedTeams, team]);
+    if (!canChooseTeam && capabilities?.assigned_teams?.length) {
+      setTeam(capabilities.assigned_teams[0]);
+    }
+  }, [allowedTeams, team, canChooseTeam, capabilities?.assigned_teams]);
 
   function stopCamera() {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -298,7 +272,7 @@ export default function UploadPage() {
     try {
       if (!documentId) {
         const created = await documentsApi.create({
-          document_type: team,
+          document_type: documentTypeForTeam(team),
           team,
           document_date: date || null,
           page_count: pages.length,
@@ -565,8 +539,8 @@ export default function UploadPage() {
                   <>
                     <button
                       type="button"
-                      disabled={!!uploadDocId}
-                      onClick={() => setTeamMenuOpen((prev) => !prev)}
+                      disabled={!!uploadDocId || !canChooseTeam}
+                      onClick={() => canChooseTeam && setTeamMenuOpen((prev) => !prev)}
                       className={`tap-feedback w-full h-11 px-3 rounded-lg border bg-slate-50/80 hover:bg-white flex items-center justify-between gap-2 text-left transition-all ${
                         teamMenuOpen
                           ? 'border-blue-500 ring-3 ring-blue-500/15 bg-white'
@@ -592,7 +566,7 @@ export default function UploadPage() {
                       />
                     </button>
 
-                    {teamMenuOpen && (
+                    {teamMenuOpen && canChooseTeam && (
                       <div className="absolute left-0 right-0 mt-1.5 z-40 bg-white border border-slate-200/90 rounded-lg shadow-[0_12px_32px_-8px_rgba(15,23,42,0.16)] p-1.5 space-y-1">
                         {allowedTeams.map((item) => {
                           const ItemIcon = item.icon;

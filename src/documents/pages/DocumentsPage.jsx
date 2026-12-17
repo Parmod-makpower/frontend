@@ -23,15 +23,16 @@ import { documentsApi } from '../api/documentsApi';
 import { useDocuments, useRefreshDocuments, useDocumentDashboard } from '../hooks/useDocuments';
 import MobilePageHeader from '../../components/MobilePageHeader';
 
-const teams = ['SALES', 'PURCHASE', 'REWORK', 'REJECTION', 'RETURN', 'OTHER'];
+const teams = ['PURCHASE_FG', 'PURCHASE_STORE', 'REWORK', 'VENDOR_REJECTION', 'CUSTOMER_REJECTION', 'PRODUCTION', 'SALES'];
 const label = (v) =>
   ({
     SALES: 'Sales',
-    PURCHASE: 'Purchase',
+    PURCHASE_FG: 'Purchase FG',
+    PURCHASE_STORE: 'Purchase Store',
     REWORK: 'Rework',
-    REJECTION: 'Rejection',
-    RETURN: 'Return',
-    OTHER: 'Other',
+    VENDOR_REJECTION: 'Vender Rejection',
+    CUSTOMER_REJECTION: 'Customer Rejection',
+    PRODUCTION: 'Production',
   }[v] || v);
 
 const statusBadgeOverlay = (status) => {
@@ -99,6 +100,9 @@ export default function DocumentsPage() {
 
   const rows = data?.results || [];
   const canArchive = !!(capabilities?.is_admin || capabilities?.is_account_member);
+  const visibleTeams = (capabilities?.is_admin || capabilities?.is_account_member)
+    ? teams
+    : teams.filter((t) => (capabilities?.assigned_teams || []).includes(t));
   const total = data?.count ?? rows.length;
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const activeFilterCount = [status, fromDate, toDate].filter(Boolean).length;
@@ -153,7 +157,7 @@ export default function DocumentsPage() {
         >
           All Albums
         </button>
-        {teams.map((t) => (
+        {visibleTeams.map((t) => (
           <button
             key={t}
             onClick={() => update({ team: t, page: 1 })}

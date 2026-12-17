@@ -14,14 +14,14 @@ import MobilePageHeader from '../../components/MobilePageHeader';
 import { useCachedSSUsers } from '../../auth/useSS';
 
 const teams = [
-  'SALES',
-  'PURCHASE',
-  'REWORK',
-  'REJECTION',
-  'RETURN',
-  'OTHER',
-  'ACCOUNT',
+  'SALES', 'PURCHASE_FG', 'PURCHASE_STORE', 'REWORK',
+  'VENDOR_REJECTION', 'CUSTOMER_REJECTION', 'PRODUCTION', 'ACCOUNT',
 ];
+const teamLabel = (value) => ({
+  SALES: 'Sales', PURCHASE_FG: 'Purchase FG', PURCHASE_STORE: 'Purchase Store',
+  REWORK: 'Rework', VENDOR_REJECTION: 'Vender Rejection',
+  CUSTOMER_REJECTION: 'Customer Rejection', PRODUCTION: 'Production', ACCOUNT: 'Account',
+}[value] || value);
 
 // These roles must NOT appear in either searchable user dropdown.
 const EXCLUDED_USER_ROLES = [
@@ -412,7 +412,7 @@ export default function SettingsPage() {
                 >
                   {teams.map((t) => (
                     <option key={t} value={t}>
-                      {t}
+                      {teamLabel(t)}
                     </option>
                   ))}
                 </select>
@@ -503,7 +503,7 @@ export default function SettingsPage() {
                         </div>
 
                         <div className="text-[11px] text-slate-500">
-                          {m.team}
+                          {teamLabel(m.team)}
                           {m.is_account_head
                             ? ' · Account Head'
                             : ''}

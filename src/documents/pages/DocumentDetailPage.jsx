@@ -17,6 +17,7 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { documentsApi } from '../api/documentsApi';
@@ -28,11 +29,12 @@ import { useAuth } from '../../context/AuthContext';
 const nice = (s) =>
   ({
     SALES: 'Sales',
-    PURCHASE: 'Purchase',
+    PURCHASE_FG: 'Purchase FG',
+    PURCHASE_STORE: 'Purchase Store',
     REWORK: 'Rework',
-    REJECTION: 'Rejection',
-    RETURN: 'Return',
-    OTHER: 'Other',
+    VENDOR_REJECTION: 'Vender Rejection',
+    CUSTOMER_REJECTION: 'Customer Rejection',
+    PRODUCTION: 'Production',
   }[s] || s);
 
 const statusBadge = (status) => {
@@ -66,7 +68,9 @@ export default function DocumentDetailPage() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const { user } = useAuth();
-  const isAccess = ['ADMIN', 'AC'].includes(user?.role);
+  const isAccess = !!(capabilities?.is_admin || capabilities?.is_account_member);
+  const isAdmin = !!capabilities?.is_admin;
+  const [deleteSelection, setDeleteSelection] = useState([]);
 
   async function load() {
     try {
@@ -128,6 +132,23 @@ export default function DocumentDetailPage() {
       await load();
     } catch (e) {
       toast.error(e.response?.data?.detail || e.message || 'Replacement failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteSelectedPages() {
+    if (!deleteSelection.length) return toast.error('Select at least one image');
+    if (!window.confirm(`Permanently delete ${deleteSelection.length} selected image(s)?`)) return;
+    setBusy(true);
+    try {
+      await documentsApi.deletePages(id, deleteSelection);
+      toast.success('Selected image(s) deleted');
+      setDeleteSelection([]);
+      setSelected(null);
+      await load();
+    } catch (e) {
+      toast.error(e.response?.data?.detail || 'Unable to delete selected images');
     } finally {
       setBusy(false);
     }
@@ -332,6 +353,12 @@ export default function DocumentDetailPage() {
                 {active ? `Page ${active.page_number} / ${pages.length}` : `${pages.length} Pages`}
               </span>
 
+              {isAdmin && deleteSelection.length > 0 && (
+                <button type="button" onClick={deleteSelectedPages} disabled={busy}
+                  className="tap-feedback inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-xs font-medium text-white disabled:opacity-50">
+                  <Trash2 className="w-3.5 h-3.5" /> Delete ({deleteSelection.length})
+                </button>
+              )}
               {canArchive && (
                 <button
                   type="button"
@@ -415,6 +442,13 @@ export default function DocumentDetailPage() {
                 <span className="absolute top-1 left-1 bg-slate-900/75 text-white text-[10px] font-medium px-1.5 rounded z-10">
                   {p.page_number}
                 </span>
+                {isAdmin && p.is_uploaded && (
+                  <input type="checkbox" aria-label={`Select page ${p.page_number} for deletion`}
+                    checked={deleteSelection.includes(p.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => setDeleteSelection((old) => e.target.checked ? [...old, p.id] : old.filter((x) => x !== p.id))}
+                    className="absolute bottom-1 right-1 z-20 h-4 w-4 accent-rose-600" />
+                )}
                 {urls[p.id]?.thumbnail_url || urls[p.id]?.webp_url ? (
                   <img
                     src={urls[p.id].thumbnail_url || urls[p.id].webp_url}
@@ -504,9 +538,9 @@ export default function DocumentDetailPage() {
                   {selectedHistory.map((v) => (
                     <div key={v.id} className="py-2 flex items-start justify-between gap-2 text-xs">
                       <div>
-                        <div className="font-semibold text-slate-800">Version {v.version_number}</div>
+                        <div className="font-semibold text-slate-800">Page {v.page_number || active?.page_number} · Version {v.version_number}</div>
                         <div className="text-slate-500 mt-0.5">
-                          {v.replacement_reason || 'Previous image'}
+                          Replaced by {v.replaced_by_name || `User #${v.replaced_by}`} · {v.replacement_reason || 'Previous image'}
                         </div>
                       </div>
                       <span className="text-[11px] text-slate-400 shrink-0">
