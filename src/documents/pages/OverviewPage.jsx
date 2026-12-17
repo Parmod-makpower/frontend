@@ -2,45 +2,41 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileText,
-  CalendarCheck,
-  Users,
+  Plus,
   Camera,
   Images,
   ArrowUpDown,
-  ChevronRight,
   RefreshCw,
-  TrendingUp,
 } from 'lucide-react';
 import { useDocumentDashboard } from '../hooks/useDocuments';
 import MobilePageHeader from '../../components/MobilePageHeader';
 import '../documents.css';
 
 const DEPARTMENT_META = {
-  PURCHASE_STORE: { label: 'Purchase Store', color: '#0ea5e9', badgeBg: '#e0f2fe', badgeText: '#0369a1' },
-  REWORK: { label: 'Rework', color: '#f59e0b', badgeBg: '#fef3c7', badgeText: '#b45309' },
-  PRODUCTION: { label: 'Production', color: '#64748b', badgeBg: '#f1f5f9', badgeText: '#334155' },
-  PURCHASE_FG: { label: 'Purchase FG', color: '#10b981', badgeBg: '#d1fae5', badgeText: '#047857' },
-  VENDOR_REJECTION: { label: 'Vendor Rejection', color: '#ef4444', badgeBg: '#fee2e2', badgeText: '#b91c1c' },
-  CUSTOMER_REJECTION: { label: 'Customer Rejection', color: '#ec4899', badgeBg: '#fce7f3', badgeText: '#be185d' },
-  SALES: { label: 'Sales', color: '#2563eb', badgeBg: '#dbeafe', badgeText: '#1d4ed8' },
+  PURCHASE_STORE: { label: 'Purchase Store', color: '#0d9488' },
+  REWORK: { label: 'Rework', color: '#d97706' },
+  PRODUCTION: { label: 'Production', color: '#334155' },
+  PURCHASE_FG: { label: 'Purchase FG', color: '#10b981' },
+  VENDOR_REJECTION: { label: 'Vendor Rejection', color: '#8b5cf6' },
+  CUSTOMER_REJECTION: { label: 'Customer Rejection', color: '#e11d48' },
+  SALES: { label: 'Sales', color: '#2563eb' },
 };
 
 export default function OverviewPage() {
   const { data, isLoading, error, refetch } = useDocumentDashboard();
   const navigate = useNavigate();
   const [sortDesc, setSortDesc] = useState(true);
-  const [onlyActive, setOnlyActive] = useState(false);
 
   const stats = useMemo(() => {
     const total = data?.total_documents ?? 0;
     const uploadedToday = data?.today_uploads ?? 0;
-    const todayShare = total > 0 ? Math.min(100, Math.round((uploadedToday / total) * 100)) : 0;
+    const todayPercent = total > 0 ? Math.min(100, Math.round((uploadedToday / total) * 100)) : 0;
 
     const byTypeMap = new Map(
       (data?.by_type || []).map((row) => [row.team, Number(row.count || 0)])
     );
 
-    const allTeams = Object.entries(DEPARTMENT_META).map(([key, meta]) => {
+    const teams = Object.entries(DEPARTMENT_META).map(([key, meta]) => {
       const count = byTypeMap.get(key) ?? 0;
       const percent = total > 0 ? Math.round((count / total) * 100) : 0;
       return {
@@ -49,36 +45,28 @@ export default function OverviewPage() {
         count,
         percent,
         color: meta.color,
-        badgeBg: meta.badgeBg,
-        badgeText: meta.badgeText,
       };
     });
 
-    const sortedByCount = [...allTeams].sort((a, b) => b.count - a.count);
-    const topTeam = sortedByCount[0]?.count > 0 ? sortedByCount[0] : null;
-    const activeTeams = allTeams.filter((t) => t.count > 0).length;
-
-    const filteredTeams = (onlyActive ? allTeams.filter((t) => t.count > 0) : allTeams).sort(
-      (a, b) => (sortDesc ? b.count - a.count : a.count - b.count)
-    );
+    const activeTeams = teams.filter((t) => t.count > 0).length;
+    teams.sort((a, b) => (sortDesc ? b.count - a.count : a.count - b.count));
 
     return {
       total,
       uploadedToday,
-      todayShare,
+      todayPercent,
       activeTeams,
-      totalDepartments: allTeams.length,
-      topTeam,
-      teams: filteredTeams,
+      totalTeams: teams.length,
+      teams,
     };
-  }, [data, sortDesc, onlyActive]);
+  }, [data, sortDesc]);
 
   return (
-    <div className="doc-app-shell space-y-3">
+    <div className="doc-app-shell space-y-3 pb-4">
       <MobilePageHeader title="Overview" subtitle="Document activity & summary" />
 
       {error && (
-        <div className="doc-card p-3 border-rose-200 bg-rose-50 text-rose-700 flex items-center justify-between gap-2 text-xs font-medium">
+        <div className="bg-white border border-rose-200 rounded-xl p-3 text-rose-700 flex items-center justify-between gap-2 text-xs font-medium">
           <span>Unable to load dashboard. {error.message}</span>
           <button
             type="button"
@@ -90,220 +78,166 @@ export default function OverviewPage() {
         </div>
       )}
 
-      {/* 2-Column Flat KPI Grid */}
-      <div className="grid grid-cols-2 gap-2.5">
+      {/* Top 2 KPI Cards */}
+      <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
           onClick={() => navigate('/documents/list')}
-          className="doc-card doc-pressable p-3.5 text-left hover:border-blue-300 relative overflow-hidden"
+          className="doc-pressable bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-3.5 text-left transition-colors"
         >
-          <div className="absolute top-0 inset-x-0 h-[3px] bg-blue-600" />
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
-              Total Docs
+          <div className="flex items-start justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500 leading-snug">
+              Total Documents
             </span>
-            <span className="w-7 h-7 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
+            <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
               <FileText className="w-3.5 h-3.5" />
             </span>
           </div>
-          <div className="text-[26px] font-bold text-slate-900 leading-none tabular-nums">
+          <div className="text-2xl font-bold text-slate-900 mt-2 tabular-nums leading-none">
             {isLoading ? (
               <RefreshCw className="w-4 h-4 animate-spin text-slate-400" />
             ) : (
               stats.total
             )}
           </div>
-          <div className="flex items-center justify-between mt-2.5">
-            <span className="text-[11px] text-slate-500">All in scope</span>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-          </div>
+          <p className="text-[11px] text-slate-500 mt-2.5 truncate">
+            Active across {stats.totalTeams} teams
+          </p>
         </button>
 
         <button
           type="button"
           onClick={() => navigate('/documents/list')}
-          className="doc-card doc-pressable p-3.5 text-left hover:border-emerald-300 relative overflow-hidden"
+          className="doc-pressable bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-3.5 text-left transition-colors"
         >
-          <div className="absolute top-0 inset-x-0 h-[3px] bg-emerald-600" />
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
-              Today
+          <div className="flex items-start justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500 leading-snug">
+              Uploaded Today
             </span>
-            <span className="w-7 h-7 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
-              <CalendarCheck className="w-3.5 h-3.5" />
+            <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <Plus className="w-4 h-4" />
             </span>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-[26px] font-bold text-slate-900 leading-none tabular-nums">
-              {isLoading ? (
-                <RefreshCw className="w-4 h-4 animate-spin text-slate-400" />
-              ) : (
-                stats.uploadedToday
-              )}
-            </span>
-            {!isLoading && stats.total > 0 && (
-              <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold tabular-nums">
-                {stats.todayShare}%
-              </span>
+          <div className="text-2xl font-bold text-slate-900 mt-2 tabular-nums leading-none">
+            {isLoading ? (
+              <RefreshCw className="w-4 h-4 animate-spin text-slate-400" />
+            ) : (
+              stats.uploadedToday
             )}
           </div>
-          <div className="flex items-center justify-between mt-2.5">
-            <span className="text-[11px] text-emerald-700 font-medium">
-              Uploaded today
-            </span>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-          </div>
+          <p className="text-[11px] text-emerald-600 font-medium mt-2.5 truncate tabular-nums">
+            {stats.total > 0 ? `${stats.todayPercent}% of total docs` : 'No docs yet'}
+          </p>
         </button>
       </div>
 
-      {/* Quick Insights Strip */}
-      <div className="doc-card px-3.5 py-2.5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="w-8 h-8 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center border border-slate-200 shrink-0">
-            <Users className="w-4 h-4" />
-          </span>
+      {/* Sync / Active Teams Status Bar */}
+      <div className="bg-white border border-slate-200/90 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-slate-900 leading-tight truncate tabular-nums">
-              {stats.activeTeams} of {stats.totalDepartments} Active Teams
+            <p className="text-xs font-semibold text-slate-900 leading-snug truncate">
+              Active Teams · {stats.activeTeams} of {stats.totalTeams} active
             </p>
-            <p className="text-[11px] text-slate-500 truncate mt-0.5">
-              {stats.topTeam ? (
-                <span className="inline-flex items-center gap-1">
-                  <TrendingUp className="w-3 h-3 text-blue-600 shrink-0" />
-                  Top: <strong className="text-slate-700">{stats.topTeam.name}</strong> ({stats.topTeam.count})
-                </span>
-              ) : (
-                'Departments with uploaded bills'
-              )}
+            <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+              All departments connected · Live count
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={() => navigate('/documents/list')}
-          className="text-[12px] font-semibold text-blue-600 flex items-center gap-0.5 hover:text-blue-700 shrink-0"
+          className="text-xs font-semibold text-blue-600 hover:text-blue-700 shrink-0"
         >
-          Gallery <ChevronRight className="w-3.5 h-3.5" />
+          View
         </button>
       </div>
 
-      {/* Quick Actions */}
-      <div className="grid grid-cols-2 gap-2.5">
+      {/* Primary Action Buttons */}
+      <div className="grid grid-cols-2 gap-3">
         {data?.can_upload_documents !== false && (
           <button
             type="button"
             onClick={() => navigate('/documents/upload')}
-            className="doc-pressable flex items-center justify-center gap-2 h-11 rounded-[10px] bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold border border-blue-700"
+            className="doc-pressable h-11 rounded-xl bg-slate-950 hover:bg-slate-900 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
           >
             <Camera className="w-4 h-4" />
-            Scan / Upload
+            <span>Scan Bill</span>
           </button>
         )}
         <button
           type="button"
           onClick={() => navigate('/documents/list')}
-          className={`doc-pressable flex items-center justify-center gap-2 h-11 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-[13px] font-semibold border border-slate-200 ${
+          className={`doc-pressable h-11 rounded-xl bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold border border-slate-200/90 flex items-center justify-center gap-2 transition-colors ${
             data?.can_upload_documents === false ? 'col-span-2' : ''
           }`}
         >
           <Images className="w-4 h-4 text-slate-600" />
-          Open Gallery
+          <span>Open Gallery</span>
         </button>
       </div>
 
-      {/* Department Distribution Chart */}
-      <section className="doc-card overflow-hidden">
-        <div className="px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50/70">
-          <div className="min-w-0">
-            <h2 className="text-[13px] font-semibold text-slate-900 leading-tight">
+      {/* Documents by Department Card */}
+      <section className="bg-white border border-slate-200/90 rounded-xl p-3.5 sm:p-4">
+        <div className="flex items-start justify-between gap-2 mb-3.5">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 leading-tight">
               Documents by Department
             </h2>
-            <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-              Tap any department to open its bills
+            <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+              {stats.total} total across {stats.totalTeams} teams
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setOnlyActive((prev) => !prev)}
-              className={`doc-pressable px-2.5 py-1.5 rounded-md border text-[11px] font-semibold transition-colors ${
-                onlyActive
-                  ? 'bg-blue-50 border-blue-200 text-blue-700'
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              {onlyActive ? 'Active' : 'All'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSortDesc((prev) => !prev)}
-              className="doc-pressable flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <ArrowUpDown className="w-3 h-3" />
-              {sortDesc ? 'Top first' : 'Low first'}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setSortDesc((prev) => !prev)}
+            className="doc-pressable inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 shrink-0"
+          >
+            <ArrowUpDown className="w-3 h-3" />
+            <span>{sortDesc ? 'Top first' : 'Low first'}</span>
+          </button>
         </div>
 
-        <div className="divide-y divide-slate-100">
-          {stats.teams.length === 0 ? (
-            <div className="py-8 px-4 text-center text-xs text-slate-500">
-              No active departments yet.
-            </div>
-          ) : (
-            stats.teams.map((team) => {
-              const hasDocs = team.count > 0;
-              return (
-                <button
-                  key={team.key}
-                  type="button"
-                  onClick={() => navigate(`/documents/list?team=${team.key}`)}
-                  className={`w-full px-3.5 py-2.5 text-left transition-colors group ${
-                    hasDocs ? 'hover:bg-slate-50/90' : 'opacity-75 hover:opacity-100 hover:bg-slate-50/60'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 text-[12px] mb-1.5">
-                    <span className="font-medium text-slate-800 flex items-center gap-2 min-w-0 truncate">
-                      <span
-                        className="w-2.5 h-2.5 rounded-[4px] shrink-0"
-                        style={{ backgroundColor: team.color }}
-                      />
-                      <span className="truncate">{team.name}</span>
-                    </span>
-
-                    <span className="flex items-center gap-2 shrink-0 tabular-nums">
-                      <span
-                        className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
-                        style={
-                          hasDocs
-                            ? { backgroundColor: team.badgeBg, color: team.badgeText }
-                            : { backgroundColor: '#f1f5f9', color: '#94a3b8' }
-                        }
-                      >
-                        {team.count}
-                      </span>
-                      <span className="text-[11px] font-medium text-slate-400 w-[32px] text-right">
-                        {team.percent}%
-                      </span>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-500 transition-colors" />
-                    </span>
-                  </div>
-
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-300"
-                      style={{
-                        width: `${Math.max(team.percent, hasDocs ? 5 : 0)}%`,
-                        backgroundColor: team.color,
-                      }}
+        <div className="space-y-3">
+          {stats.teams.map((team) => {
+            const widthPct = Math.max(team.percent, team.count > 0 ? 4 : 0);
+            return (
+              <button
+                key={team.key}
+                type="button"
+                onClick={() => navigate(`/documents/list?team=${team.key}`)}
+                className="w-full text-left group rounded-lg hover:bg-slate-50/80 py-1 transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+                  <span className="font-medium text-slate-800 flex items-center gap-2 min-w-0 truncate">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: team.color }}
                     />
-                  </div>
-                </button>
-              );
-            })
-          )}
+                    <span className="truncate">{team.name}</span>
+                  </span>
+
+                  <span className="flex items-center gap-2 shrink-0 tabular-nums">
+                    <span className="font-semibold text-slate-900">{team.count}</span>
+                    <span className="text-[11px] text-slate-400 w-[32px] text-right">
+                      {team.percent}%
+                    </span>
+                  </span>
+                </div>
+
+                <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${widthPct}%`,
+                      backgroundColor: team.color,
+                    }}
+                  />
+                </div>
+              </button>
+            );
+          })}
         </div>
       </section>
     </div>
