@@ -82,7 +82,7 @@ export default function UploadPage() {
       setTeam(draft.team || 'SALES');
       setDate(draft.date || today());
       setUploadDocId(draft.uploadDocId || null);
-      toast('Pending photos restored from this device.', { icon: '📷' });
+      
     }).catch(() => {});
     return () => { active = false; };
   }, []);
