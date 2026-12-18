@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Plus, RefreshCw, Upload, Download, FileSpreadsheet, AlertTriangle } from "lucide-react";
-import { getFGIMS, postFGIMS, errorMessage, rowsOf, uploadFGIMSImport, exportFGIMSSheet, downloadFGIMSImportTemplate } from "../api/fgImsApi";
+import { getFGIMS, refreshFGIMS, postFGIMS, errorMessage, rowsOf, uploadFGIMSImport, exportFGIMSSheet, downloadFGIMSImportTemplate } from "../api/fgImsApi";
 import { PageTitle, Panel, Field, inputClass, selectClass, btnPrimary, btnSecondary, DataTable, Spinner, StatusBadge } from "../components/FGIMSUI";
 import toast from "react-hot-toast";
 
@@ -14,10 +14,11 @@ export default function ManagePage() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (force = false) => {
+    if (!force) setLoading(true);
     try {
-      const [l, s] = await Promise.all([getFGIMS("locations"), getFGIMS("samplingProducts")]);
+      const fetcher = force ? refreshFGIMS : getFGIMS;
+      const [l, s] = await Promise.all([fetcher("locations"), fetcher("samplingProducts")]);
       setLocations(rowsOf(l));
       setSampling(rowsOf(s));
     } catch (e) {
@@ -29,6 +30,10 @@ export default function ManagePage() {
 
   useEffect(() => {
     load();
+  }, [load]);
+  useEffect(() => {
+    const timer = window.setInterval(() => load(true), 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   const addLocation = async (e) => {
@@ -106,7 +111,7 @@ export default function ManagePage() {
         title="Manage & import"
         subtitle="Configure warehouse locations, map sampling SKUs, and run bulk Excel/CSV stock imports."
         actions={
-          <button type="button" className={btnSecondary} onClick={load} disabled={loading}>
+          <button type="button" className={btnSecondary} onClick={() => load(true)} disabled={loading}>
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh
           </button>
         }

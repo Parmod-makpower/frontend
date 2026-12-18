@@ -2,6 +2,7 @@ import API from "../../api/axios";
 const ROOT = "fg-ims/";
 export const FGIMS_ENDPOINTS = {
   pending: `${ROOT}orders/pending-dispatch/`,
+  timeline: `${ROOT}orders/timeline/`,
   ledger: `${ROOT}stock/ledger/`,
   locations: `${ROOT}locations/`,
   balances: `${ROOT}stock/balances/`,
@@ -26,8 +27,48 @@ export const FGIMS_ENDPOINTS = {
   trend: `${ROOT}reports/trend/`,
   crms: `${ROOT}reports/crms/`,
 };
-export const getFGIMS = async (key, params = {}) => (await API.get(FGIMS_ENDPOINTS[key], { params })).data;
-export const postFGIMS = async (key, payload) => (await API.post(FGIMS_ENDPOINTS[key], payload)).data;
+const GET_CACHE_TTL = 30 * 60 * 1000;
+const getCache = new Map();
+const stableParams = (value) => {
+  if (Array.isArray(value)) return value.map(stableParams);
+  if (value && typeof value === "object") return Object.keys(value).sort().reduce((out, key) => {
+    out[key] = stableParams(value[key]);
+    return out;
+  }, {});
+  return value;
+};
+
+export const clearFGIMSGetCache = (prefix = "") => {
+  if (!prefix) return getCache.clear();
+  for (const key of getCache.keys()) if (key.startsWith(prefix)) getCache.delete(key);
+};
+
+export const getFGIMS = async (key, params = {}, options = {}) => {
+  const cacheKey = `${key}:${JSON.stringify(stableParams(params || {}))}`;
+  const now = Date.now();
+  const cached = getCache.get(cacheKey);
+  if (!options.force && cached?.data !== undefined && cached.expiresAt > now) return cached.data;
+  if (!options.force && cached?.promise) return cached.promise;
+
+  const promise = API.get(FGIMS_ENDPOINTS[key], { params }).then((response) => {
+    const data = response.data;
+    getCache.set(cacheKey, { data, expiresAt: Date.now() + GET_CACHE_TTL });
+    return data;
+  }).catch((error) => {
+    getCache.delete(cacheKey);
+    throw error;
+  });
+  getCache.set(cacheKey, { promise, expiresAt: now + GET_CACHE_TTL });
+  return promise;
+};
+
+export const refreshFGIMS = (key, params = {}) => getFGIMS(key, params, { force: true });
+
+export const postFGIMS = async (key, payload) => {
+  const response = await API.post(FGIMS_ENDPOINTS[key], payload);
+  clearFGIMSGetCache();
+  return response.data;
+};
 export const rowsOf = (payload) => Array.isArray(payload) ? payload : payload?.results ?? payload?.data?.results ?? payload?.items ?? [];
 export const errorMessage = (error) => {
   const data = error?.response?.data;
@@ -37,7 +78,11 @@ export const errorMessage = (error) => {
   return error?.message || "Something went wrong. Please try again.";
 };
 
-export const retryDispatchSheet = async (id) => (await API.post(FGIMS_ENDPOINTS.retrySheet(id))).data;
+export const retryDispatchSheet = async (id) => {
+  const response = await API.post(FGIMS_ENDPOINTS.retrySheet(id));
+  clearFGIMSGetCache();
+  return response.data;
+};
 
 export const downloadLegacyDispatchTemplate = async () => {
   const response = await API.get(FGIMS_ENDPOINTS.legacyTemplate, { responseType: "blob" });
@@ -54,11 +99,16 @@ export const downloadLegacyDispatchTemplate = async () => {
 export const uploadLegacyDispatchFile = async (file) => {
   const form = new FormData();
   form.append("file", file);
-  return (await API.post(FGIMS_ENDPOINTS.legacyImport, form, { timeout: 0 })).data;
+  const response = await API.post(FGIMS_ENDPOINTS.legacyImport, form, { timeout: 0 });
+  clearFGIMSGetCache();
+  return response.data;
 };
 
 export const getLegacyDispatchImportStatus = async (id) =>
   (await API.get(FGIMS_ENDPOINTS.legacyImportStatus(id))).data;
 
-export const startLegacyDispatchImport = async (id) =>
-  (await API.post(FGIMS_ENDPOINTS.legacyImportStart(id), {})).data;
+export const startLegacyDispatchImport = async (id) => {
+  const response = await API.post(FGIMS_ENDPOINTS.legacyImportStart(id), {});
+  clearFGIMSGetCache();
+  return response.data;
+};

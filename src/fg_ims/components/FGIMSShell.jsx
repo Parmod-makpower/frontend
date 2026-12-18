@@ -9,6 +9,7 @@ import {
   PackageX,
   ShoppingCart,
   ArrowLeft,
+  Activity,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { canDispatch, canReport, roleOf } from "./fgimsUtils";
@@ -16,6 +17,7 @@ import { canDispatch, canReport, roleOf } from "./fgimsUtils";
 const NAV_ITEMS = [
   { to: "/fg-ims", label: "Overview", icon: LayoutDashboard, end: true, show: () => true },
   { to: "/fg-ims/dispatch", label: "Dispatch Orders", icon: Truck, show: canDispatch },
+  { to: "/fg-ims/timeline", label: "Dispatch Timeline", icon: Activity, show: (u) => ["ADMIN", "CRM", "DIS"].includes(roleOf(u)) },
   { to: "/fg-ims/not-in-stock", label: "Not In Stock", icon: PackageX, show: (u) => ["ADMIN", "CRM"].includes(roleOf(u)) },
   { to: "/fg-ims/orders", label: "CRM Orders", icon: ShoppingCart, show: (u) => ["ADMIN", "CRM"].includes(roleOf(u)) },
   {
@@ -56,6 +58,7 @@ export default function FGIMSShell() {
   return (
     <div className="min-h-screen bg-[#f4f6f9] text-slate-800 antialiased flex flex-col">
       {/* Sticky Top Header + Navigation Tabs */}
+      
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         {/* Top Row: Brand, Active Breadcrumb, Back Button & User Chip */}
         <div className="mx-auto flex h-12 max-w-[1600px] items-center justify-between px-3 sm:px-5">

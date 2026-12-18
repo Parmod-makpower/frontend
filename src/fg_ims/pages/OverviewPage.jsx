@@ -17,7 +17,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
-import { getFGIMS, errorMessage, rowsOf } from "../api/fgImsApi";
+import { getFGIMS, refreshFGIMS, errorMessage, rowsOf } from "../api/fgImsApi";
 import { Metric, PageTitle, Panel, Spinner, ErrorState, DataTable, btnSecondary, inputClass, selectClass } from "../components/FGIMSUI";
 import { HorizontalBars, TrendChart } from "../components/Charts";
 import { daysAgoISO, todayISO, fmt, dateLabel, canDispatch, roleOf, exportRowsToCsv } from "../components/fgimsUtils";
@@ -26,16 +26,17 @@ import { useAuth } from "../../context/AuthContext";
 const rangeStart = (n) => daysAgoISO(n - 1);
 
 const PRESET_OPTIONS = [
-  { value: "7", label: "Last 7 days" },
-  { value: "30", label: "Last 30 days" },
-  { value: "90", label: "Last 90 days" },
-  { value: "custom", label: "Custom range" },
+  { value: "today", label: "Today" },
+  { value: "yesterday", label: "Yesterday" },
+  { value: "last_7_days", label: "Last 7 Days" },
+  { value: "last_30_days", label: "Last 30 Days" },
+  { value: "custom", label: "Custom" },
 ];
 
 export default function OverviewPage() {
   const { user } = useAuth();
   const crm = roleOf(user) === "CRM";
-  const [preset, setPreset] = useState("30");
+  const [preset, setPreset] = useState("last_30_days");
   const [dateMenuOpen, setDateMenuOpen] = useState(false);
   const dateMenuRef = useRef(null);
 
@@ -68,21 +69,23 @@ export default function OverviewPage() {
   const chooseRange = (value) => {
     setPreset(value);
     setDateMenuOpen(false);
-    if (value !== "custom") {
-      setFrom(rangeStart(Number(value)));
-      setTo(todayISO());
-    }
+    const today = todayISO();
+    if (value === "today") setFrom(today);
+    else if (value === "yesterday") setFrom(daysAgoISO(1));
+    else if (value === "last_7_days") setFrom(daysAgoISO(6));
+    else if (value === "last_30_days") setFrom(daysAgoISO(29));
+    if (value !== "custom") setTo(value === "yesterday" ? daysAgoISO(1) : today);
   };
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (force = false) => {
+    if (!force) setLoading(true);
     setError("");
     try {
       const params = { from_date: from, to_date: to };
       const [dashboard, crmRes, dispatchRes] = await Promise.all([
-        getFGIMS("dashboard", params),
-        !crm ? getFGIMS("crms", params).catch(() => null) : Promise.resolve(null),
-        getFGIMS("dispatches", { ...params, page_size: 200 }).catch(() => null),
+        (force ? refreshFGIMS : getFGIMS)("dashboard", params),
+        !crm ? (force ? refreshFGIMS : getFGIMS)("crms", params).catch(() => null) : Promise.resolve(null),
+        (force ? refreshFGIMS : getFGIMS)("dispatches", { ...params, page_size: 200 }).catch(() => null),
       ]);
 
       setData(dashboard?.summary || {});
@@ -103,6 +106,10 @@ export default function OverviewPage() {
 
   useEffect(() => {
     load();
+  }, [load]);
+  useEffect(() => {
+    const timer = window.setInterval(() => load(true), 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   const selectedCrmObj = useMemo(
@@ -238,7 +245,7 @@ export default function OverviewPage() {
     );
   };
 
-  const currentPresetLabel = PRESET_OPTIONS.find((p) => p.value === preset)?.label || "Last 30 days";
+  const currentPresetLabel = PRESET_OPTIONS.find((p) => p.value === preset)?.label || "Last 30 Days";
 
   return (
     <>
@@ -312,7 +319,7 @@ export default function OverviewPage() {
             {/* Blue Primary Refresh Button matching Image 3 */}
             <button
               type="button"
-              onClick={load}
+              onClick={() => load(true)}
               disabled={loading}
               className="inline-flex h-8 items-center justify-center gap-1.5 rounded bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50"
             >

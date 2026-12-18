@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { RefreshCw, Search, Boxes, AlertTriangle, PackageX, X } from "lucide-react";
-import { getFGIMS, errorMessage, rowsOf } from "../api/fgImsApi";
+import { getFGIMS, refreshFGIMS, errorMessage, rowsOf } from "../api/fgImsApi";
 import { fmt, dateLabel, daysAgoISO, todayISO } from "../components/fgimsUtils";
 import { PageTitle, Panel, Spinner, ErrorState, DataTable, inputClass, selectClass, btnPrimary, btnSecondary, PageControls, StatusBadge } from "../components/FGIMSUI";
 
@@ -14,7 +14,9 @@ export default function StockPage() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [negative, setNegative] = useState(false);
-  const [period, setPeriod] = useState("30");
+  const [period, setPeriod] = useState("last_30_days");
+  const [from, setFrom] = useState(daysAgoISO(29));
+  const [to, setTo] = useState(todayISO());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const PAGE_SIZE = 50;
@@ -25,8 +27,8 @@ export default function StockPage() {
       .catch(() => {});
   }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (force = false) => {
+    if (!force) setLoading(true);
     setError("");
     try {
       const params =
@@ -41,11 +43,10 @@ export default function StockPage() {
           : {
               page,
               page_size: PAGE_SIZE,
-              from_date: daysAgoISO(Number(period) - 1),
-              to_date: todayISO(),
+              ...(period === "custom" ? { from_date: from, to_date: to } : { period }),
               ...(search ? { search } : {}),
             };
-      const response = await getFGIMS(tab === "balances" ? "balances" : "stockHealth", params);
+      const response = await (force ? refreshFGIMS : getFGIMS)(tab === "balances" ? "balances" : "stockHealth", params);
       setRows(rowsOf(response));
       setCount(Number(response?.count || 0));
     } catch (e) {
@@ -57,6 +58,10 @@ export default function StockPage() {
 
   useEffect(() => {
     load();
+  }, [load]);
+  useEffect(() => {
+    const timer = window.setInterval(() => load(true), 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   const applySearch = (e) => {
@@ -99,7 +104,7 @@ export default function StockPage() {
                 <PackageX size={13} /> Not in stock
               </button>
             </div>
-            <button type="button" className={btnSecondary} onClick={load} disabled={loading}>
+            <button type="button" className={btnSecondary} onClick={() => load(true)} disabled={loading}>
               <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh
             </button>
           </>
@@ -177,11 +182,17 @@ export default function StockPage() {
               }}
               className={`${selectClass} w-auto min-w-[150px]`}
             >
-              <option value="7">Dispatch context: 7D</option>
-              <option value="30">Dispatch context: 30D</option>
-              <option value="90">Dispatch context: 90D</option>
+              <option value="today">Today</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="last_7_days">Last 7 Days</option>
+              <option value="last_30_days">Last 30 Days</option>
+              <option value="custom">Custom</option>
             </select>
           )}
+          {tab === "health" && period === "custom" && <>
+            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputClass} w-auto`} />
+            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputClass} w-auto`} />
+          </>}
 
           <button type="submit" className={btnPrimary}>
             <Search size={13} /> Search

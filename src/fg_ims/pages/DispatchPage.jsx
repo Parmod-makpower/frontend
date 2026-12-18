@@ -1,5 +1,7 @@
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "../../context/AuthContext";
 import {
   Search,
   Truck,
@@ -14,6 +16,7 @@ import {
 import toast from "react-hot-toast";
 import {
   getFGIMS,
+  refreshFGIMS,
   postFGIMS,
   errorMessage,
   rowsOf,
@@ -42,13 +45,6 @@ const CRM_PREFIX = {
   "Kritika Jha": "KJ-AP",
 };
 
-const PREFIX_TO_CRM = Object.fromEntries(
-  Object.entries(CRM_PREFIX).map(([name, prefix]) => [
-    prefix.toUpperCase(),
-    name,
-  ])
-);
-
 const getDispatchOrderNumber = (order) => {
   const id = order?.crm_order_id ?? order?.order_id;
   const crmName = String(order?.crm_name || "").trim().toLowerCase();
@@ -68,193 +64,139 @@ const getDispatchOrderNumber = (order) => {
   );
 };
 
-const getServerSearchTerm = (value) => {
-  const raw = String(value || "").trim();
-
-  if (!raw) return "";
-
-  const compact = raw.toUpperCase().replace(/\s+/g, "");
-
-  const matchedPrefix = Object.keys(PREFIX_TO_CRM).find(
-    (prefix) => compact.startsWith(prefix)
-  );
-
-  if (matchedPrefix) {
-    const suffix = compact.slice(matchedPrefix.length);
-
-    if (/^\d+$/.test(suffix)) {
-      return suffix;
-    }
-
-    if (!suffix) {
-      return PREFIX_TO_CRM[matchedPrefix];
-    }
+const readDispatchDraft = (key) => {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : null;
+  } catch {
+    return null;
   }
-
-  return raw;
 };
 
 export default function DispatchPage() {
-  const [orderNo, setOrderNo] = useState("");
-  const [pendingOrders, setPendingOrders] = useState([]);
-  const [selectedOrder, setSelectedOrder] = useState(null);
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const storageKey = `fgims-dispatch-draft:${user?.id || user?.user_id || user?.username || "current"}`;
+  const initialDraft = useMemo(() => readDispatchDraft(storageKey), [storageKey]);
+  const stockMap = {};
+
+  const [orderNo, setOrderNo] = useState(initialDraft?.selectedOrder?.order_number || "");
+  const [selectedOrderId, setSelectedOrderId] = useState(initialDraft?.selectedOrderId || initialDraft?.selectedOrder?.crm_order_id || null);
+  const [selectedOrder, setSelectedOrder] = useState(initialDraft?.selectedOrder || null);
   const [showOptions, setShowOptions] = useState(false);
   const [activeOptionIndex, setActiveOptionIndex] = useState(0);
+  const [selectedLocation, setSelectedLocation] = useState(initialDraft?.selectedLocation || "Delhi");
+  const [date, setDate] = useState(initialDraft?.date || todayISO());
+  const [remarks, setRemarks] = useState(initialDraft?.remarks || "");
+  const [qty, setQty] = useState(initialDraft?.qty || {});
+  const [saving, setSaving] = useState(false);
 
   const dropdownRef = useRef(null);
   const orderInputRef = useRef(null);
-  const searchTimer = useRef(null);
-  const searchRequestRef = useRef(0);
-  const searchCacheRef = useRef(new Map());
   const qtyInputRefs = useRef([]);
+  const remarksRef = useRef(null);
 
-  const stockMap = {};
-  const [selectedLocation, setSelectedLocation] = useState("Delhi");
-  const [searchLoading, setSearchLoading] = useState(false);
+  const {
+    data: orderIdResponse,
+    isLoading: loading,
+    isFetching: refreshingOrders,
+    error: orderListError,
+    refetch: refetchOrderIds,
+  } = useQuery({
+    queryKey: ["fgims", "dispatch-order-ids"],
+    queryFn: () => refreshFGIMS("pending", { mode: "ids" }),
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    placeholderData: (previousData) => previousData,
+  });
 
-  const [date, setDate] = useState(todayISO());
-  const [remarks, setRemarks] = useState("");
-  const [qty, setQty] = useState({});
-
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const {
+    data: selectedOrderResponse,
+    isLoading: orderDetailLoading,
+    error: orderDetailError,
+    isFetching: orderDetailFetching,
+  } = useQuery({
+    queryKey: ["fgims", "pending-order", selectedOrderId],
+    queryFn: () => getFGIMS("pending", { order_id: selectedOrderId }),
+    enabled: Boolean(selectedOrderId && (!selectedOrder || Number(selectedOrder.crm_order_id) !== Number(selectedOrderId))),
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: 1,
+  });
 
   useEffect(() => {
-    const close = (e) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(e.target)
-      ) {
-        setShowOptions(false);
-      }
-    };
+    if (orderDetailFetching || orderDetailError || !selectedOrderResponse || Number(selectedOrderResponse.crm_order_id) !== Number(selectedOrderId)) return;
+    setSelectedOrder(selectedOrderResponse);
+    setRemarks((current) => current || selectedOrderResponse.remarks || "");
+    setOrderNo(selectedOrderResponse.order_number || getDispatchOrderNumber(selectedOrderResponse));
+  }, [selectedOrderResponse, selectedOrderId, orderDetailFetching, orderDetailError]);
 
-    document.addEventListener("mousedown", close);
-
-    return () => {
-      document.removeEventListener("mousedown", close);
-    };
-  }, []);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const orderResult = await getFGIMS("pending", {
-        page: 1,
-        page_size: 15,
-      });
-
-      const orderRows = rowsOf(orderResult);
-
-      setPendingOrders(orderRows);
-
-      setSelectedOrder((current) =>
-        current
-          ? orderRows.find(
-              (row) =>
-                row.crm_order_id === current.crm_order_id
-            ) || null
-          : null
-      );
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Debounced server search with an in-memory query cache. Keep current options
-  // visible while the next query is loading to avoid flicker while typing.
   useEffect(() => {
-    const search = getServerSearchTerm(orderNo);
-    const requestId = ++searchRequestRef.current;
-    clearTimeout(searchTimer.current);
-    if (!search || search.length < 2) {
-      setSearchLoading(false);
-      if (!search) setShowOptions(false);
+    if (!selectedOrderId && !selectedOrder) {
+      localStorage.removeItem(storageKey);
       return;
     }
-    const cacheKey = search.trim().toLowerCase();
-    if (searchCacheRef.current.has(cacheKey)) {
-      setPendingOrders(searchCacheRef.current.get(cacheKey));
-      setActiveOptionIndex(0);
-      setShowOptions(true);
-      setSearchLoading(false);
-      return;
-    }
-    searchTimer.current = setTimeout(async () => {
-      setSearchLoading(true);
-      try {
-        const result = await getFGIMS("pending", { search, page: 1, page_size: 10 });
-        if (requestId === searchRequestRef.current) {
-          const found = rowsOf(result);
-          searchCacheRef.current.set(cacheKey, found);
-          setPendingOrders(found);
-          setActiveOptionIndex(0);
-          setShowOptions(true);
-        }
-      } catch (e) {
-        if (requestId === searchRequestRef.current) toast.error(errorMessage(e));
-      } finally {
-        if (requestId === searchRequestRef.current) setSearchLoading(false);
-      }
-    }, 320);
-    return () => clearTimeout(searchTimer.current);
-  }, [orderNo]);
-
-  useEffect(() => {
-    return () => clearTimeout(searchTimer.current);
-  }, []);
-
-
-
-  const filteredOrders = useMemo(() => {
-    const term = orderNo
-      .trim()
-      .toLowerCase()
-      .replace(/\s+/g, "");
-
-    const list = pendingOrders.map((order) => ({
-      ...order,
-      display_order_number: getDispatchOrderNumber(order),
+    localStorage.setItem(storageKey, JSON.stringify({
+      selectedOrderId,
+      selectedOrder,
+      selectedLocation,
+      date,
+      remarks,
+      qty,
     }));
+  }, [storageKey, selectedOrderId, selectedOrder, selectedLocation, date, remarks, qty]);
 
-    if (!term) {
-      return list.slice(0, 20);
+  useEffect(() => {
+    if (orderListError) toast.error(errorMessage(orderListError));
+  }, [orderListError]);
+  useEffect(() => {
+    if (orderDetailError) toast.error(errorMessage(orderDetailError));
+  }, [orderDetailError]);
+
+  useEffect(() => {
+    const close = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) setShowOptions(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+
+  const orderNumbers = useMemo(() => rowsOf(orderIdResponse), [orderIdResponse]);
+  const filteredOrders = useMemo(() => {
+    const term = String(orderNo || "").trim().toUpperCase().replace(/\s+/g, "");
+    if (!term) return orderNumbers.slice(0, 40);
+    return orderNumbers.filter((row) =>
+      String(row.order_number || "").toUpperCase().replace(/\s+/g, "").includes(term)
+    ).slice(0, 40);
+  }, [orderNo, orderNumbers]);
+
+  const selectOrder = (row) => {
+    const id = Number(row.crm_order_id);
+    if (!id) return;
+    if (id !== Number(selectedOrderId)) {
+      setSelectedOrder(null);
+      setSelectedOrderId(id);
+      setQty({});
+      setRemarks("");
+      setSelectedLocation("Delhi");
     }
-
-    return list
-      .filter((order) => {
-        const searchable = [
-          order.display_order_number,
-          order.order_number,
-          order.dispatch_search_id,
-          order.crm_order_id,
-          order.party_name,
-          order.crm_name,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase()
-          .replace(/\s+/g, "");
-
-        return searchable.includes(term);
-      })
-      .slice(0, 20);
-  }, [orderNo, pendingOrders]);
+    setOrderNo(row.order_number || "");
+    setShowOptions(false);
+    setActiveOptionIndex(0);
+  };
 
   const handleOrderSearchKeyDown = (event) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setShowOptions(true);
-      setActiveOptionIndex(index => Math.min(index + 1, Math.max(filteredOrders.length - 1, 0)));
+      setActiveOptionIndex((index) => Math.min(index + 1, Math.max(filteredOrders.length - 1, 0)));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setShowOptions(true);
-      setActiveOptionIndex(index => Math.max(index - 1, 0));
+      setActiveOptionIndex((index) => Math.max(index - 1, 0));
     } else if (event.key === "Enter") {
       if (showOptions && filteredOrders[activeOptionIndex]) {
         event.preventDefault();
@@ -265,25 +207,14 @@ export default function DispatchPage() {
     }
   };
 
-  const selectOrder = (order) => {
-    setSelectedOrder(order);
-
-    setOrderNo(getDispatchOrderNumber(order));
-
-    const options =
-      Array.isArray(order.location_options) &&
-      order.location_options.length
-        ? order.location_options
-        : ["Delhi", "Mumbai"];
-
-    setSelectedLocation((current) =>
-      options.includes(current) ? current : options[0]
-    );
-
-    setShowOptions(false);
-    setActiveOptionIndex(0);
-    setQty({});
-    setRemarks(order.remarks || "");
+  const focusNextQty = (index, direction = 1) => {
+    const nextIndex = index + direction;
+    if (nextIndex >= 0 && nextIndex < (selectedOrder?.items || []).length) {
+      qtyInputRefs.current[nextIndex]?.focus();
+      qtyInputRefs.current[nextIndex]?.select();
+    } else if (direction > 0) {
+      remarksRef.current?.focus();
+    }
   };
 
   const fillAllPending = () => {
@@ -431,30 +362,16 @@ export default function DispatchPage() {
         );
       }
 
+      localStorage.removeItem(storageKey);
       setQty({});
       setRemarks("");
-      searchCacheRef.current.clear();
-
-      const result = await getFGIMS("pending", {
-        search: String(selectedOrder.crm_order_id),
-        page: 1,
-        page_size: 50,
-      });
-
-      const updated = rowsOf(result);
-
-      setPendingOrders(updated);
-
-      const stillPending = updated.find(
-        (row) =>
-          row.crm_order_id === selectedOrder.crm_order_id
-      );
-
-      setSelectedOrder(stillPending || null);
-
-      if (!stillPending) {
-        setOrderNo("");
-      }
+      setSelectedOrder(null);
+      setSelectedOrderId(null);
+      setOrderNo("");
+      setShowOptions(false);
+      await queryClient.invalidateQueries({ queryKey: ["fgims", "dispatch-order-ids"] });
+      await queryClient.invalidateQueries({ queryKey: ["fgims", "dispatch-timeline"] });
+      queryClient.removeQueries({ queryKey: ["fgims", "pending-order", selectedOrder.crm_order_id] });
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -466,15 +383,15 @@ export default function DispatchPage() {
     <>
      
 
-      {error && (
+      {orderListError && (
         <div className="mb-4">
-          <ErrorState error={error} onRetry={loadData} />
+          <ErrorState error={errorMessage(orderListError)} onRetry={() => refetchOrderIds()} />
         </div>
       )}
 
       {loading ? (
         <div className="rounded border border-slate-200 bg-white p-6">
-          <Spinner label="Loading pending dispatch orders..." />
+          <Spinner label="Loading order numbers..." />
         </div>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_370px]">
@@ -612,11 +529,9 @@ export default function DispatchPage() {
                               pattern="[0-9]*"
                               value={val}
                               onKeyDown={(event) => {
-                                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter") {
                                   event.preventDefault();
-                                  const nextIndex = event.key === "ArrowDown" ? idx + 1 : idx - 1;
-                                  qtyInputRefs.current[nextIndex]?.focus();
-                                  qtyInputRefs.current[nextIndex]?.select();
+                                  focusNextQty(idx, event.key === "ArrowUp" ? -1 : 1);
                                 }
                               }}
                               onChange={(e) =>
@@ -723,12 +638,9 @@ export default function DispatchPage() {
                   Order No.
                 </div>
 
-                <div className="relative bg-white">
-                  <div className="flex h-9 items-center gap-1 px-2">
-                    <Search
-                      size={13}
-                      className="shrink-0 text-slate-400"
-                    />
+                <div className="relative px-2.5">
+                  <div className="flex h-9 items-center gap-1 ">
+                  
 
                     <input
                       ref={orderInputRef}
@@ -736,42 +648,27 @@ export default function DispatchPage() {
                       onFocus={() => { setShowOptions(true); setActiveOptionIndex(0); }}
                       onKeyDown={handleOrderSearchKeyDown}
                       onChange={(e) => {
-                        const value = e.target.value;
-                        setOrderNo(value);
-                        setSelectedOrder(null);
+                        setOrderNo(e.target.value);
                         setActiveOptionIndex(0);
                         setShowOptions(true);
-
-                        if (!value.trim()) {
-                          loadData();
-                        }
                       }}
-                      placeholder="Select or search..."
-                      className="min-w-0 flex-1 bg-transparent text-xs font-bold text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-400"
+                      placeholder="Search order number only..."
+                      className=" flex-1 bg-transparent text-xs font-bold text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-400"
                       autoComplete="off"
                     />
 
-                    
-                    {orderNo && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOrderNo("");
-                          setSelectedOrder(null);
-                          setQty({});
-                          loadData();
-                        }}
-                        className="text-slate-400 hover:text-slate-700"
-                      >
-                        <X size={13} />
-                      </button>
-                    )}
-
                     <button
                       type="button"
-                      onClick={() =>
-                        setShowOptions((value) => !value)
-                      }
+                      title="Refresh order numbers"
+                      onClick={() => refetchOrderIds()}
+                      disabled={refreshingOrders}
+                      className="text-slate-500 hover:text-blue-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw size={13} className={refreshingOrders ? "animate-spin" : ""} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowOptions((value) => !value)}
                       className="text-slate-500 hover:text-slate-800"
                     >
                       <ChevronDown size={14} />
@@ -779,7 +676,7 @@ export default function DispatchPage() {
                   </div>
 
                   {showOptions && (
-                    <div className="absolute right-0 z-40 mt-1 max-h-72 w-72 overflow-y-auto rounded border border-slate-300 bg-white shadow-xl sm:w-80">
+                    <div className="absolute right-0 z-40 mt-1 max-h-72 w-72 overflow-y-auto rounded border border-slate-300 bg-white shadow-xl sm:w-57">
                       {filteredOrders.length ? (
                         filteredOrders.map((order, optionIndex) => (
                           <button
@@ -792,38 +689,26 @@ export default function DispatchPage() {
                             className={`flex w-full items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-left last:border-0 ${optionIndex === activeOptionIndex ? "bg-blue-50" : "hover:bg-blue-50"}`}
                           >
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <b className="text-xs font-extrabold text-slate-900">
-                                  {order.display_order_number ||
-                                    getDispatchOrderNumber(order)}
-                                </b>
-
-                                <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.2 text-[9px] font-bold text-emerald-700">
-                                  {(order.items || []).length} items
-                                </span>
-                              </div>
-
-                              <div className="truncate text-[11px] text-slate-600">
-                                {order.party_name}
-                              </div>
+                              <b className="text-xs font-extrabold text-slate-900">
+                                {order.order_number}
+                              </b>
                             </div>
-
-                            <span className="shrink-0 text-[10px] text-slate-400">
-                              {dateLabel(order.verified_at)}
-                            </span>
+                            <span className="shrink-0 text-[10px] text-slate-400">Select</span>
                           </button>
                         ))
                       ) : (
                         <div className="p-3 text-center text-xs text-slate-500">
-                          {searchLoading
-                            ? "Searching orders..."
-                            : "No pending orders found"}
+                          {refreshingOrders
+                            ? "Refreshing order numbers..."
+                            : "No matching order number found"}
                         </div>
                       )}
                     </div>
                   )}
                 </div>
               </div>
+
+              {orderDetailLoading && <div className="px-3 py-2 text-[11px] font-semibold text-blue-700">Loading order...</div>}
 
               {/* Order Date */}
 
@@ -908,6 +793,7 @@ export default function DispatchPage() {
               </div>
 
               <textarea
+                ref={remarksRef}
                 rows={3}
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
@@ -923,6 +809,7 @@ export default function DispatchPage() {
               onClick={dispatch}
               disabled={
                 saving ||
+                orderDetailLoading ||
                 !selectedOrder ||
                 !selectedLocation ||
                 validationState.tone === "danger"

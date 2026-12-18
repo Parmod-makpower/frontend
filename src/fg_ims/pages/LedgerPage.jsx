@@ -19,6 +19,7 @@ import {
 
 import {
   getFGIMS,
+  refreshFGIMS,
   postFGIMS,
   errorMessage,
   rowsOf,
@@ -122,14 +123,14 @@ export default function LedgerPage() {
   // LOAD DATA
   // --------------------------------------------------
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (force = false) => {
+    if (!force) setLoading(true);
     setError("");
 
     try {
       const [ledgerResult, locationResult, productResult] =
         await Promise.all([
-          getFGIMS("ledger", {
+          (force ? refreshFGIMS : getFGIMS)("ledger", {
             ...Object.fromEntries(
               Object.entries(filters).filter(([, value]) => value)
             ),
@@ -137,9 +138,9 @@ export default function LedgerPage() {
             page_size: 50,
           }),
 
-          getFGIMS("locations"),
+          (force ? refreshFGIMS : getFGIMS)("locations"),
 
-          getFGIMS("balances", {
+          (force ? refreshFGIMS : getFGIMS)("balances", {
             page_size: 2000,
           }).catch(() => null),
         ]);
@@ -182,6 +183,11 @@ export default function LedgerPage() {
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => load(true), 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   // --------------------------------------------------
@@ -460,7 +466,7 @@ export default function LedgerPage() {
             <button
               type="button"
               className={btnSecondary}
-              onClick={load}
+              onClick={() => load(true)}
               disabled={loading}
             >
               <RefreshCw

@@ -15,6 +15,7 @@ import toast from "react-hot-toast";
 
 import {
   getFGIMS,
+  refreshFGIMS,
   postFGIMS,
   rowsOf,
   errorMessage,
@@ -69,15 +70,15 @@ export default function InOutPage() {
   // LOAD DATA
   // ------------------------------------------
 
-  const load = useCallback(async (pageNo = 1) => {
-    setLoading(true);
+  const load = useCallback(async (pageNo = 1, force = false) => {
+    if (!force) setLoading(true);
     setError("");
 
     try {
       const [nameRes, entryRes] = await Promise.all([
-        getFGIMS("receivedFrom"),
+        (force ? refreshFGIMS : getFGIMS)("receivedFrom"),
 
-        getFGIMS("inout", {
+        (force ? refreshFGIMS : getFGIMS)("inout", {
           page: pageNo,
           page_size: PAGE_SIZE,
         }),
@@ -101,6 +102,11 @@ export default function InOutPage() {
   useEffect(() => {
     load(1);
   }, [load]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => load(page, true), 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [load, page]);
 
   useEffect(() => {
     return () => {
@@ -329,7 +335,7 @@ export default function InOutPage() {
           <button
             type="button"
             className={btnSecondary}
-            onClick={() => load(page)}
+            onClick={() => load(page, true)}
             disabled={loading}
           >
             <RefreshCw
@@ -815,7 +821,7 @@ export default function InOutPage() {
 
           <button
             type="button"
-            onClick={() => load(page)}
+            onClick={() => load(page, true)}
             disabled={loading}
             className={btnSecondary}
           >

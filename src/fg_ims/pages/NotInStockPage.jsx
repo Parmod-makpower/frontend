@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, RefreshCw, Search, PackageX, Boxes, ClipboardList, Users } from "lucide-react";
 import toast from "react-hot-toast";
-import { getFGIMS, rowsOf, errorMessage } from "../api/fgImsApi";
+import { getFGIMS, refreshFGIMS, rowsOf, errorMessage } from "../api/fgImsApi";
 import { fmt, exportRowsToCsv, todayISO, daysAgoISO } from "../components/fgimsUtils";
 import { PageTitle, Panel, Spinner, ErrorState, Metric, btnPrimary, btnSecondary, inputClass, PageControls, DataTable } from "../components/FGIMSUI";
 import { TrendChart, HorizontalBars } from "../components/Charts";
@@ -10,19 +10,17 @@ import { roleOf } from "../components/fgimsUtils";
 
 const PAGE_SIZE = 50;
 const PRESETS = [
-  { value: "latest_day", label: "Latest Day" },
+  { value: "today", label: "Today" },
   { value: "yesterday", label: "Yesterday" },
   { value: "last_7_days", label: "Last 7 Days" },
   { value: "last_30_days", label: "Last 30 Days" },
-  { value: "last_90_days", label: "Last 3 Months" },
-  { value: "all", label: "All Outstanding" },
   { value: "custom", label: "Custom Range" },
 ];
 
 export default function NotInStockPage() {
   const { user } = useAuth();
   const admin = roleOf(user) === "ADMIN" || !!user?.is_superuser;
-  const [period, setPeriod] = useState("latest_day");
+  const [period, setPeriod] = useState("today");
   const [from, setFrom] = useState(daysAgoISO(0));
   const [to, setTo] = useState(todayISO());
   const [searchInput, setSearchInput] = useState("");
@@ -35,14 +33,13 @@ export default function NotInStockPage() {
 
   const params = useMemo(() => ({
     period, page, page_size: PAGE_SIZE,
-    ...(search ? { search } : {}),
     ...(period === "custom" ? { from_date: from, to_date: to } : {}),
-  }), [period, page, search, from, to]);
+  }), [period, page, from, to]);
 
-  const load = useCallback(async () => {
-    setLoading(true); setError("");
+  const load = useCallback(async (force = false) => {
+    if (!force) setLoading(true); setError("");
     try {
-      const result = await getFGIMS("notInStock", params);
+      const result = await (force ? refreshFGIMS : getFGIMS)("notInStock", params);
       setData(result);
       setRows(rowsOf(result));
     } catch (e) { setError(errorMessage(e)); }
@@ -50,11 +47,21 @@ export default function NotInStockPage() {
   }, [params]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const timer = window.setInterval(() => load(true), 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [load]);
   const summary = data?.summary || {};
+  const filteredRows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return rows;
+    return rows.filter((row) => [row.crm_order_code, row.source_order_id, row.party_name, row.party_id, row.crm_user_name, row.product_name, row.product_id]
+      .filter(Boolean).join(" ").toLowerCase().includes(term));
+  }, [rows, search]);
 
   const exportCsv = () => exportRowsToCsv(
     ["Date", "Order", "Source Order", "Party", "Party ID", "CRM", "Product", "Product ID", "Original Qty", "Dispatched Qty", "Not In Stock Qty"],
-    rows.map(r => [r.dispatch_date, r.crm_order_code, r.source_order_id, r.party_name, r.party_id, r.crm_user_name, r.product_name, r.product_id, r.original_quantity, r.dispatched_quantity, r.remaining_quantity]),
+    filteredRows.map(r => [r.dispatch_date, r.crm_order_code, r.source_order_id, r.party_name, r.party_id, r.crm_user_name, r.product_name, r.product_id, r.original_quantity, r.dispatched_quantity, r.remaining_quantity]),
     `fg-ims-not-in-stock-${period}-page-${page}.csv`
   );
 
@@ -73,15 +80,15 @@ export default function NotInStockPage() {
   return <>
     <PageTitle eyebrow="PENDING DISPATCH INTELLIGENCE" title="Not In Stock"
       subtitle="One flat row per item with a remaining balance, dated by its latest dispatch entry. Orders with no dispatch entry are excluded."
-      actions={<><button type="button" className={btnSecondary} onClick={load} disabled={loading}><RefreshCw size={13} className={loading ? "animate-spin" : ""}/> Refresh</button><button type="button" className={btnSecondary} onClick={exportCsv} disabled={!rows.length}><Download size={13}/> Export Page</button></>} />
+      actions={<><button type="button" className={btnSecondary} onClick={() => load(true)} disabled={loading}><RefreshCw size={13} className={loading ? "animate-spin" : ""}/> Refresh</button><button type="button" className={btnSecondary} onClick={exportCsv} disabled={!filteredRows.length}><Download size={13}/> Export Page</button></>} />
 
-    <Panel title="Report Filters" subtitle="Date filters use the latest dispatch entry date, not the CRM order date. Use search for Party ID or Product ID as well.">
+    <Panel title="Report Filters" subtitle="Date presets use the dispatch-entry date. Search filters the loaded rows locally without another API request.">
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-[180px] text-[11px] font-semibold text-slate-600">Date Range<select value={period} onChange={e => { setPeriod(e.target.value); setPage(1); }} className={`${inputClass} mt-1`}>
           {PRESETS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
         </select></label>
         {period === "custom" && <><label className="text-[11px] font-semibold text-slate-600">From<input type="date" value={from} onChange={e => { setFrom(e.target.value); setPage(1); }} className={`${inputClass} mt-1`}/></label><label className="text-[11px] font-semibold text-slate-600">To<input type="date" value={to} onChange={e => { setTo(e.target.value); setPage(1); }} className={`${inputClass} mt-1`}/></label></>}
-        <form onSubmit={e => { e.preventDefault(); setPage(1); setSearch(searchInput.trim()); }} className="flex min-w-[240px] flex-1 gap-2 sm:max-w-xl">
+        <form onSubmit={e => { e.preventDefault(); setSearch(searchInput.trim()); }} className="flex min-w-[240px] flex-1 gap-2 sm:max-w-xl">
           <div className="relative flex-1"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"/><input value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="Order / Party ID / Product ID / name..." className={`${inputClass} pl-7`}/></div>
           <button className={btnPrimary}><Search size={13}/> Search</button>
         </form>
@@ -101,8 +108,8 @@ export default function NotInStockPage() {
         <Panel title="Top Pending Products"><HorizontalBars rows={data?.products || []} labelKey="product__product_name" valueKey="pending_quantity" tone="orange" limit={10}/></Panel>
         {admin && <Panel title="Pending Work by CRM"><HorizontalBars rows={data?.crms || []} labelKey="inbox_order__crm_order__crm_user__name" valueKey="pending_quantity" tone="blue" limit={10}/></Panel>}
       </div>
-      <Panel className="mt-4" title={`Not In Stock Register · ${fmt(data?.count || 0)} rows`} subtitle="Flat, paginated item register — no nested order cards.">
-        <DataTable columns={columns} rows={rows} empty="No outstanding items for this filter." compact />
+      <Panel className="mt-4" title={`Not In Stock Register · ${fmt(filteredRows.length)} visible rows`} subtitle="Flat, paginated item register — no nested order cards.">
+        <DataTable columns={columns} rows={filteredRows} empty="No outstanding items for this filter." compact />
         <PageControls page={page} setPage={setPage} count={Number(data?.count || 0)} pageSize={PAGE_SIZE} loading={loading}/>
       </Panel>
     </>}

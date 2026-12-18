@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { RefreshCw, Search, Download, X, Truck, PackageCheck, MapPin } from "lucide-react";
-import { getFGIMS, errorMessage, rowsOf, retryDispatchSheet, downloadLegacyDispatchTemplate, uploadLegacyDispatchFile, getLegacyDispatchImportStatus, startLegacyDispatchImport } from "../api/fgImsApi";
+import { getFGIMS, refreshFGIMS, errorMessage, rowsOf, retryDispatchSheet, downloadLegacyDispatchTemplate, uploadLegacyDispatchFile, getLegacyDispatchImportStatus, startLegacyDispatchImport } from "../api/fgImsApi";
 import { daysAgoISO, todayISO, fmt, dateLabel, exportRowsToCsv } from "../components/fgimsUtils";
 import { PageTitle, Panel, Spinner, ErrorState, DataTable, btnSecondary, btnPrimary, inputClass, selectClass, PageControls, Metric } from "../components/FGIMSUI";
 import { useAuth } from "../../context/AuthContext";
@@ -28,16 +28,14 @@ export default function DispatchHistoryPage() {
   const [error, setError] = useState("");
   const PAGE_SIZE = 50;
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (force = false) => {
+    if (!force) setLoading(true);
     setError("");
     try {
-      const r = await getFGIMS("dispatches", {
-        ...(period === "custom" ? { from_date: from, to_date: to } : period === "all" ? {} : { period }),
+      const r = await (force ? refreshFGIMS : getFGIMS)("dispatches", {
+        ...(period === "custom" ? { from_date: from, to_date: to } : { period }),
         page,
         page_size: PAGE_SIZE,
-        ...(search ? { search } : {}),
-        ...(locationFilter ? { location: locationFilter } : {}),
       });
       setRows(rowsOf(r));
       setCount(Number(r?.count || 0));
@@ -46,15 +44,29 @@ export default function DispatchHistoryPage() {
     } finally {
       setLoading(false);
     }
-  }, [period, from, to, page, search, locationFilter]);
+  }, [period, from, to, page]);
 
   useEffect(() => {
     load();
   }, [load]);
+  useEffect(() => {
+    const timer = window.setInterval(() => load(true), 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  const filteredDispatches = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return rows.filter((row) => {
+      const matchesSearch = !term || [row.order_id, row.source_order_id, row.party_name, row.crm_name, row.dispatch_no]
+        .filter(Boolean).join(" ").toLowerCase().includes(term);
+      const matchesLocation = !locationFilter || String(row.location) === locationFilter || String(row.location_name) === locationFilter;
+      return matchesSearch && matchesLocation;
+    });
+  }, [rows, search, locationFilter]);
 
   const items = useMemo(
     () =>
-      rows.flatMap((d) =>
+      filteredDispatches.flatMap((d) =>
         (d.items || []).map((i) => ({
           ...i,
           dispatch_id: d.id,
@@ -68,7 +80,7 @@ export default function DispatchHistoryPage() {
           order_id: d.order_id || d.order,
         }))
       ),
-    [rows]
+    [filteredDispatches]
   );
 
   const pageUnits = useMemo(() => items.reduce((acc, x) => acc + Number(x.quantity || 0), 0), [items]);
@@ -159,7 +171,7 @@ export default function DispatchHistoryPage() {
         subtitle="Complete server-paginated history of all FG IMS dispatches with order, party, and location filters."
         actions={
           <>
-            <button type="button" className={btnSecondary} onClick={load} disabled={loading}>
+            <button type="button" className={btnSecondary} onClick={() => load(true)} disabled={loading}>
               <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh
             </button>
             {canImportLegacy && <>
@@ -208,12 +220,11 @@ export default function DispatchHistoryPage() {
 
       <Panel
         title={`Dispatch log · ${fmt(count)} records`}
-        subtitle="Server-filtered by dispatch date, order ID, party name, or location"
+        subtitle="Date range is server-filtered. Order, party, CRM and location filters run locally on the loaded page."
       >
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            setPage(1);
             setSearch(searchInput.trim());
           }}
           className="mb-3 grid gap-2 sm:grid-cols-[1fr_160px_160px_145px_145px_auto]"
@@ -232,7 +243,6 @@ export default function DispatchHistoryPage() {
                 onClick={() => {
                   setSearchInput("");
                   setSearch("");
-                  setPage(1);
                 }}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
               >
@@ -244,7 +254,6 @@ export default function DispatchHistoryPage() {
             value={locationFilter}
             onChange={(e) => {
               setLocationFilter(e.target.value);
-              setPage(1);
             }}
             className={selectClass}
           >
@@ -253,12 +262,11 @@ export default function DispatchHistoryPage() {
             <option value="Mumbai">Mumbai</option>
           </select>
           <select value={period} onChange={(e) => { setPeriod(e.target.value); setPage(1); }} className={selectClass} aria-label="Dispatch date range">
-            <option value="latest_day">Latest Day</option>
+            <option value="today">Today</option>
             <option value="yesterday">Yesterday</option>
             <option value="last_7_days">Last 7 Days</option>
             <option value="last_30_days">Last 30 Days</option>
-            <option value="custom">Custom Range</option>
-            <option value="all">All</option>
+            <option value="custom">Custom</option>
           </select>
           {period === "custom" && <>
           <input

@@ -106,18 +106,7 @@ export default function App() {
  
         
 
-<Route
-  path="/fg-ims/*"
-  element={
-    <ProtectedRoute
-      allowedRoles={[
-        "ADMIN", "CRM", "DIS", "AC", "PUR", "RW", "REJ"
-      ]}
-    >
-      <FGIMSDashboard />
-    </ProtectedRoute>
-  }
-/>
+
 
 
         <Route path="/login" element={<LoginPage />} />
@@ -201,6 +190,9 @@ export default function App() {
 
           {/* EMP */}
           <Route path="/documents/*" element={<ProtectedRoute><DocumentsModule /></ProtectedRoute>} />
+
+
+          <Route path="/fg-ims/*" element={<ProtectedRoute allowedRoles={["ADMIN", "CRM", "DIS", "AC", "PUR", "RW", "REJ"]}>   <FGIMSDashboard /> </ProtectedRoute>}/>
           
         </Route>
 

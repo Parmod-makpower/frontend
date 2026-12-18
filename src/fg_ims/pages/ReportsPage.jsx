@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, Download, Search, X, Boxes, Users, PackageCheck } from "lucide-react";
-import { getFGIMS, errorMessage, rowsOf } from "../api/fgImsApi";
+import { getFGIMS, refreshFGIMS, errorMessage, rowsOf } from "../api/fgImsApi";
 import { daysAgoISO, todayISO, fmt, dateLabel, exportRowsToCsv } from "../components/fgimsUtils";
 import { PageTitle, Panel, Spinner, ErrorState, DataTable, DateRange, btnSecondary, inputClass, Metric } from "../components/FGIMSUI";
 import { HorizontalBars } from "../components/Charts";
 import toast from "react-hot-toast";
 
 export default function ReportsPage() {
-  const [from, setFrom] = useState(daysAgoISO(89));
+  const [period, setPeriod] = useState("last_30_days");
+  const [from, setFrom] = useState(daysAgoISO(29));
   const [to, setTo] = useState(todayISO());
   const [search, setSearch] = useState("");
   const [products, setProducts] = useState([]);
@@ -15,13 +16,13 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (force = false) => {
+    if (!force) setLoading(true);
     setError("");
     try {
       const [p, q] = await Promise.all([
-        getFGIMS("products", { from_date: from, to_date: to }),
-        getFGIMS("parties", { from_date: from, to_date: to }),
+        (force ? refreshFGIMS : getFGIMS)("products", { from_date: from, to_date: to }),
+        (force ? refreshFGIMS : getFGIMS)("parties", { from_date: from, to_date: to }),
       ]);
       setProducts(rowsOf(p));
       setParties(rowsOf(q));
@@ -34,6 +35,10 @@ export default function ReportsPage() {
 
   useEffect(() => {
     load();
+  }, [load]);
+  useEffect(() => {
+    const timer = window.setInterval(() => load(true), 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   const term = search.trim().toLowerCase();
@@ -102,8 +107,19 @@ export default function ReportsPage() {
         subtitle="Compare product velocity and party dispatch performance across custom date ranges."
         actions={
           <>
-            <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} />
-            <button type="button" className={btnSecondary} onClick={load} disabled={loading}>
+            <select value={period} onChange={(e) => {
+              const value = e.target.value;
+              setPeriod(value);
+              const today = todayISO();
+              if (value === "today") { setFrom(today); setTo(today); }
+              else if (value === "yesterday") { setFrom(daysAgoISO(1)); setTo(daysAgoISO(1)); }
+              else if (value === "last_7_days") { setFrom(daysAgoISO(6)); setTo(today); }
+              else if (value === "last_30_days") { setFrom(daysAgoISO(29)); setTo(today); }
+            }} className={inputClass}>
+              <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="last_7_days">Last 7 Days</option><option value="last_30_days">Last 30 Days</option><option value="custom">Custom</option>
+            </select>
+            {period === "custom" && <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} /> }
+            <button type="button" className={btnSecondary} onClick={() => load(true)} disabled={loading}>
               <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh
             </button>
             <button type="button" className={btnSecondary} onClick={exportProductsCsv} disabled={!filteredProducts.length}>
