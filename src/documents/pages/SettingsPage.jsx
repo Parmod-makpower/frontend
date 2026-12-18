@@ -15,12 +15,12 @@ import { useCachedSSUsers } from '../../auth/useSS';
 
 const teams = [
   'PURCHASE_FG', 'PURCHASE_STORE', 'RM_SALE', 'FG_SALE', 'REWORK_SALE',
-  'REWORK', 'VENDOR_REJECTION', 'CUSTOMER_REJECTION', 'PRODUCTION', 'ACCOUNT',
+  'REWORK', 'VENDOR_REJECTION', 'CUSTOMER_REJECTION', 'PRODUCTION', 'ACCOUNT','RM_STORE',
   'SALES',
 ];
 const teamLabel = (value) => ({
   SALES: 'Sales (Legacy)', RM_SALE: 'RM Sale', FG_SALE: 'FG Sale', REWORK_SALE: 'Rework Sale',
-  PURCHASE_FG: 'Purchase FG', PURCHASE_STORE: 'Purchase Store',
+  PURCHASE_FG: 'Purchase FG', PURCHASE_STORE: 'Purchase Store',RM_STORE: 'RM Store',
   REWORK: 'Rework', VENDOR_REJECTION: 'Vendor Rejection',
   CUSTOMER_REJECTION: 'Customer Rejection', PRODUCTION: 'Production', ACCOUNT: 'Account',
 }[value] || value);

@@ -20,6 +20,7 @@ import {
   XCircle,
   RotateCcw,
   Layers,
+  ShoppingCartIcon,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { documentsApi } from '../api/documentsApi';
@@ -38,13 +39,15 @@ const teams = [
   { value: 'VENDOR_REJECTION', label: 'Vendor Rejection', desc: 'Vendor rejection records', icon: RotateCcw, badgeBg: 'bg-purple-50 text-purple-600 ring-purple-100' },
   { value: 'CUSTOMER_REJECTION', label: 'Customer Rejection', desc: 'Customer rejection records', icon: XCircle, badgeBg: 'bg-rose-50 text-rose-600 ring-rose-100' },
   { value: 'PRODUCTION', label: 'Production', desc: 'Production records', icon: Layers, badgeBg: 'bg-slate-100 text-slate-600 ring-slate-200' },
+  { value: 'RM_STORE', label: 'RM Store', desc: 'Raw material store records', icon: ShoppingCartIcon, badgeBg: 'bg-orange-50 text-orange-600 ring-orange-100'
+},
   // { value: 'SALES', label: 'Sales (Legacy)', desc: 'Previously uploaded sales records', icon: Briefcase, badgeBg: 'bg-blue-50 text-blue-600 ring-blue-100' },
 ];
 const documentTypeForTeam = (value) => ({
   PURCHASE_FG: 'PURCHASE', PURCHASE_STORE: 'PURCHASE',
   RM_SALE: 'SALES', FG_SALE: 'SALES', REWORK_SALE: 'SALES',
   VENDOR_REJECTION: 'REJECTION', CUSTOMER_REJECTION: 'REJECTION',
-  PRODUCTION: 'OTHER', REWORK: 'REWORK', SALES: 'SALES',
+  PRODUCTION: 'OTHER', REWORK: 'REWORK',RM_STORE: 'PURCHASE', SALES: 'SALES',
 }[value] || 'SALES');
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -330,7 +333,7 @@ export default function UploadPage() {
 
       {/* FULLSCREEN NATIVE CAMERA OVERLAY */}
       {camera && (
-        <div className="fixed inset-0 z-999 bg-black flex flex-col justify-between select-none">
+        <div className="fixed inset-0 z-999 bg-black flex flex-col justify-between select-none mb-0">
           <div className="pt-safe px-4 py-3 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent z-99">
             <button
               type="button"
@@ -461,9 +464,7 @@ export default function UploadPage() {
                 />
               </label>
             </div>
-            <p className="text-center text-[11px] text-white/75 mt-3">
-              Tap shutter to snap · Tap Done when all pages are captured
-            </p>
+            
           </div>
         </div>
       )}

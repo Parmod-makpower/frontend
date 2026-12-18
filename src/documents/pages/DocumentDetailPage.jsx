@@ -34,6 +34,7 @@ const nice = (s) =>
     REWORK_SALE: 'Rework Sale',
     PURCHASE_FG: 'Purchase FG',
     PURCHASE_STORE: 'Purchase Store',
+    RM_STORE: 'RM Store',
     REWORK: 'Rework',
     VENDOR_REJECTION: 'Vender Rejection',
     CUSTOMER_REJECTION: 'Customer Rejection',

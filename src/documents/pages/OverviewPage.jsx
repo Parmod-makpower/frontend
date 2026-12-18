@@ -14,6 +14,7 @@ import '../documents.css';
 
 const DEPARTMENT_META = {
   PURCHASE_STORE: { label: 'Purchase Store', color: '#0d9488' },
+  RM_STORE: {label: 'RM Store', color: '#ea580c'},
   REWORK: { label: 'Rework', color: '#d97706' },
   PRODUCTION: { label: 'Production', color: '#334155' },
   PURCHASE_FG: { label: 'Purchase FG', color: '#10b981' },
@@ -22,7 +23,7 @@ const DEPARTMENT_META = {
   RM_SALE: { label: 'RM Sale', color: '#0891b2' },
   FG_SALE: { label: 'FG Sale', color: '#2563eb' },
   REWORK_SALE: { label: 'Rework Sale', color: '#d97706' },
-  SALES: { label: 'Sales (Legacy)', color: '#64748b' },
+  // SALES: { label: 'Sales (Legacy)', color: '#64748b' },
 };
 
 export default function OverviewPage() {

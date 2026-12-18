@@ -26,6 +26,7 @@ const ALBUMS = [
   { key: '', label: 'All Albums' },
   { key: 'PURCHASE_FG', label: 'Purchase FG' },
   { key: 'PURCHASE_STORE', label: 'Purchase Store' },
+  { key: 'RM_STORE', label: 'RM Store' },
   { key: 'REWORK', label: 'Rework' },
   { key: 'PRODUCTION', label: 'Production' },
   { key: 'VENDOR_REJECTION', label: 'Vendor Rejection' },
@@ -567,7 +568,7 @@ export default function DocumentsPage() {
 
       {/* Contextual Bottom Action Bar in Select Mode */}
       {selectMode && selectedIds.length > 0 && (
-        <div className="fixed bottom-16 inset-x-0 z-40 px-3">
+        <div className="fixed bottom-20 inset-x-0 z-40 px-3">
           <div className="max-w-md mx-auto bg-slate-900 text-white rounded-xl border border-slate-700 px-3 py-2.5 flex items-center justify-between">
             <span className="text-xs font-medium tabular-nums">
               {selectedIds.length} item{selectedIds.length > 1 ? 's' : ''} selected
