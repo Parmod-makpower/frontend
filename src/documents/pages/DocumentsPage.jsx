@@ -30,7 +30,10 @@ const ALBUMS = [
   { key: 'PRODUCTION', label: 'Production' },
   { key: 'VENDOR_REJECTION', label: 'Vendor Rejection' },
   { key: 'CUSTOMER_REJECTION', label: 'Customer Rejection' },
-  { key: 'SALES', label: 'Sales' },
+  { key: 'RM_SALE', label: 'RM Sale' },
+  { key: 'FG_SALE', label: 'FG Sale' },
+  { key: 'REWORK_SALE', label: 'Rework Sale' },
+  // { key: 'SALES', label: 'Sales (Legacy)' },
 ];
 
 export default function DocumentsPage() {
@@ -193,7 +196,7 @@ export default function DocumentsPage() {
 
       {/* Album Filter Chips (Clean scrollable strip without horizontal bar) */}
       <div
-        className="bg-white border border-slate-200 rounded-[10px] p-2 flex items-center gap-1.5 overflow-x-auto doc-no-scrollbar"
+        className="flex items-center gap-1.5 overflow-x-auto doc-no-scrollbar"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
         {ALBUMS.map((album) => {
@@ -275,7 +278,7 @@ export default function DocumentsPage() {
                 setSelectMode(true);
               }
             }}
-            className={`doc-pressable px-3 h-9 rounded-lg text-xs font-semibold border shrink-0 transition-colors ${
+            className={`hidden md:inline doc-pressable px-3 h-9 rounded-lg text-xs font-semibold border shrink-0 transition-colors ${
               selectMode
                 ? 'bg-slate-900 text-white border-slate-900'
                 : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'

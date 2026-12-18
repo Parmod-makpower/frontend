@@ -31,14 +31,18 @@ import MobilePageHeader from '../../components/MobilePageHeader';
 const teams = [
   { value: 'PURCHASE_FG', label: 'Purchase FG', desc: 'Finished goods purchase bills', icon: ShoppingCart, badgeBg: 'bg-indigo-50 text-indigo-600 ring-indigo-100' },
   { value: 'PURCHASE_STORE', label: 'Purchase Store', desc: 'Store purchase bills', icon: ShoppingCart, badgeBg: 'bg-violet-50 text-violet-600 ring-violet-100' },
-  { value: 'REWORK', label: 'Rework', desc: 'Repair & alteration slips', icon: Wrench, badgeBg: 'bg-amber-50 text-amber-600 ring-amber-100' },
-  { value: 'VENDOR_REJECTION', label: 'Vender Rejection', desc: 'Vendor rejection records', icon: RotateCcw, badgeBg: 'bg-purple-50 text-purple-600 ring-purple-100' },
+  { value: 'RM_SALE', label: 'RM Sale', desc: 'Raw material sales bills', icon: Briefcase, badgeBg: 'bg-cyan-50 text-cyan-700 ring-cyan-100' },
+  { value: 'FG_SALE', label: 'FG Sale', desc: 'Finished goods sales bills', icon: Briefcase, badgeBg: 'bg-blue-50 text-blue-600 ring-blue-100' },
+  { value: 'REWORK_SALE', label: 'Rework Sale', desc: 'Rework sales bills', icon: Wrench, badgeBg: 'bg-amber-50 text-amber-600 ring-amber-100' },
+  { value: 'REWORK', label: 'Rework', desc: 'Repair & alteration slips', icon: Wrench, badgeBg: 'bg-orange-50 text-orange-600 ring-orange-100' },
+  { value: 'VENDOR_REJECTION', label: 'Vendor Rejection', desc: 'Vendor rejection records', icon: RotateCcw, badgeBg: 'bg-purple-50 text-purple-600 ring-purple-100' },
   { value: 'CUSTOMER_REJECTION', label: 'Customer Rejection', desc: 'Customer rejection records', icon: XCircle, badgeBg: 'bg-rose-50 text-rose-600 ring-rose-100' },
   { value: 'PRODUCTION', label: 'Production', desc: 'Production records', icon: Layers, badgeBg: 'bg-slate-100 text-slate-600 ring-slate-200' },
-  { value: 'SALES', label: 'Sales', desc: 'Invoices & customer bills', icon: Briefcase, badgeBg: 'bg-blue-50 text-blue-600 ring-blue-100' },
+  // { value: 'SALES', label: 'Sales (Legacy)', desc: 'Previously uploaded sales records', icon: Briefcase, badgeBg: 'bg-blue-50 text-blue-600 ring-blue-100' },
 ];
 const documentTypeForTeam = (value) => ({
   PURCHASE_FG: 'PURCHASE', PURCHASE_STORE: 'PURCHASE',
+  RM_SALE: 'SALES', FG_SALE: 'SALES', REWORK_SALE: 'SALES',
   VENDOR_REJECTION: 'REJECTION', CUSTOMER_REJECTION: 'REJECTION',
   PRODUCTION: 'OTHER', REWORK: 'REWORK', SALES: 'SALES',
 }[value] || 'SALES');
@@ -46,10 +50,10 @@ const documentTypeForTeam = (value) => ({
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function UploadPage() {
-  const [team, setTeam] = useState('SALES');
+  const [team, setTeam] = useState('RM_SALE');
   const [teamMenuOpen, setTeamMenuOpen] = useState(false);
   const { data: capabilities } = useDocumentDashboard();
-  const canChooseTeam = !!(capabilities?.is_admin || capabilities?.is_account_member);
+  const canChooseTeam = !!(capabilities?.is_admin || capabilities?.is_account_member || (capabilities?.upload_teams || []).length > 1);
   const allowedTeams = teams.filter((t) =>
     (capabilities?.upload_teams || []).includes(t.value)
   );
@@ -60,6 +64,7 @@ export default function UploadPage() {
   const [camera, setCamera] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [flashing, setFlashing] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -68,6 +73,7 @@ export default function UploadPage() {
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const previewTouchRef = useRef(null);
   const dropdownRef = useRef(null);
   const nav = useNavigate();
 
@@ -79,7 +85,7 @@ export default function UploadPage() {
       const restoredPages = draft.pages.map((item) => ({ ...item, preview: URL.createObjectURL(item.webp) }));
       pagesRef.current = restoredPages;
       setPages(restoredPages);
-      setTeam(draft.team || 'SALES');
+      setTeam(draft.team || 'RM_SALE');
       setDate(draft.date || today());
       setUploadDocId(draft.uploadDocId || null);
       
@@ -147,6 +153,31 @@ export default function UploadPage() {
     } catch {
       toast.error('Camera permission unavailable. Use "Choose from Gallery" or allow camera access.');
     }
+  }
+
+  async function toggleTorch() {
+    const track = streamRef.current?.getVideoTracks?.()[0];
+    if (!track) return;
+    try {
+      const next = !torchOn;
+      await track.applyConstraints({ advanced: [{ torch: next }] });
+      setTorchOn(next);
+    } catch {
+      toast.error('Flash/torch is not supported by this camera. Screen flash will still work while capturing.');
+    }
+  }
+
+  function previewTouchStart(e) {
+    previewTouchRef.current = e.touches?.[0]?.clientX ?? null;
+  }
+
+  function previewTouchEnd(e) {
+    if (previewTouchRef.current == null) return;
+    const delta = (e.changedTouches?.[0]?.clientX ?? previewTouchRef.current) - previewTouchRef.current;
+    if (Math.abs(delta) > 45) {
+      setPreviewIdx((idx) => idx == null ? idx : Math.max(0, Math.min(pages.length - 1, idx + (delta < 0 ? 1 : -1))));
+    }
+    previewTouchRef.current = null;
   }
 
   async function capture() {
@@ -294,7 +325,7 @@ export default function UploadPage() {
   }, [team, date]);
 
   return (
-    <div className="space-y-4 pb-24 sm:pb-8">
+    <div className="space-y-4 pb-24  sm:pb-8">
       <MobilePageHeader title="Camera" />
 
       {/* FULLSCREEN NATIVE CAMERA OVERLAY */}
@@ -316,6 +347,15 @@ export default function UploadPage() {
               </span>
             </div>
 
+            <button
+              type="button"
+              onClick={toggleTorch}
+              className={`tap-feedback w-10 h-10 rounded-full flex items-center justify-center ${torchOn ? 'bg-amber-400 text-black' : 'bg-white/15 text-white'}`}
+              title={torchOn ? 'Turn flash off' : 'Turn flash on'}
+              aria-label={torchOn ? 'Turn flash off' : 'Turn flash on'}
+            >
+              <span className="text-lg">⚡</span>
+            </button>
             <button
               type="button"
               onClick={stopCamera}
@@ -432,7 +472,7 @@ export default function UploadPage() {
       {previewIdx !== null && pages[previewIdx] && (
         <div
           onClick={() => setPreviewIdx(null)}
-          className="fixed inset-0 z-50 bg-black/95 flex flex-col justify-between p-4"
+          className="fixed inset-0 z-999 bg-black/95 flex flex-col justify-between p-4 mb-0"
         >
           <div className="flex items-center justify-between text-white">
             <span className="text-sm font-semibold tabular-nums">
@@ -446,7 +486,12 @@ export default function UploadPage() {
               <X className="w-5 h-5" />
             </button>
           </div>
-          <div className="flex-1 flex items-center justify-center my-3 overflow-hidden">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex-1 flex items-center justify-center my-3 overflow-hidden touch-pan-y"
+            onTouchStart={previewTouchStart}
+            onTouchEnd={previewTouchEnd}
+          >
             <img
               src={pages[previewIdx].preview}
               alt={`Page ${previewIdx + 1}`}

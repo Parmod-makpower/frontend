@@ -10,3 +10,9 @@ Changes in this update:
 - Chart bars expose hover tooltips with quantities and secondary counts.
 
 The backend must be deployed with the matching FG IMS API endpoints and migrations.
+
+
+## Date and dispatch optimizations (Dec 2026)
+- Not In Stock is attributed to each item latest recorded `dispatch_date`; order items without any dispatch entry are excluded.
+- Dispatch Register presets filter by dispatch date. CRM Orders presets filter by CRM verified date.
+- Dispatch screen no longer preloads pending orders on page open; it searches on demand with debounce and an in-memory search cache.

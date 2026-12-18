@@ -19,7 +19,10 @@ const DEPARTMENT_META = {
   PURCHASE_FG: { label: 'Purchase FG', color: '#10b981' },
   VENDOR_REJECTION: { label: 'Vendor Rejection', color: '#8b5cf6' },
   CUSTOMER_REJECTION: { label: 'Customer Rejection', color: '#e11d48' },
-  SALES: { label: 'Sales', color: '#2563eb' },
+  RM_SALE: { label: 'RM Sale', color: '#0891b2' },
+  FG_SALE: { label: 'FG Sale', color: '#2563eb' },
+  REWORK_SALE: { label: 'Rework Sale', color: '#d97706' },
+  SALES: { label: 'Sales (Legacy)', color: '#64748b' },
 };
 
 export default function OverviewPage() {

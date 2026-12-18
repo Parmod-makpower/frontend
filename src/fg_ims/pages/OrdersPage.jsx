@@ -9,6 +9,7 @@ const PAGE_SIZE = 50;
 const money = value => `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 export default function OrdersPage() {
+  const [period, setPeriod] = useState("last_30_days");
   const [from, setFrom] = useState(daysAgoISO(29));
   const [to, setTo] = useState(todayISO());
   const [input, setInput] = useState("");
@@ -23,14 +24,15 @@ export default function OrdersPage() {
     setLoading(true); setError("");
     try {
       const result = await getFGIMS("ordersReport", {
-        page, page_size: PAGE_SIZE, from_date: from, to_date: to,
+        page, page_size: PAGE_SIZE,
+        ...(period === "custom" ? { from_date: from, to_date: to } : period === "all" ? {} : { period }),
         ...(search ? { search } : {}),
       });
       setData(result);
       setRows(rowsOf(result));
     } catch (e) { setError(errorMessage(e)); }
     finally { setLoading(false); }
-  }, [page, from, to, search]);
+  }, [page, period, from, to, search]);
 
   useEffect(() => { load(); }, [load]);
   const summary = data?.summary || {};
@@ -39,11 +41,16 @@ export default function OrdersPage() {
     <PageTitle eyebrow="CRM VERIFIED ORDER INTELLIGENCE" title="CRM Orders"
       subtitle="CRM users see their assigned orders; ADMIN sees all CRM orders. Order quantity, dispatch progress and pending balance are calculated from FG IMS dispatch entries."
       actions={<button type="button" className={btnSecondary} onClick={load} disabled={loading}><RefreshCw size={13} className={loading?"animate-spin":""}/> Refresh</button>}/>
-    <Panel title="Order Filters" subtitle="Search by party, item, CRM order ID or source order number. Search runs only after submit.">
-      <form onSubmit={e=>{e.preventDefault();setPage(1);setSearch(input.trim());}} className="grid gap-2 sm:grid-cols-[minmax(200px,1fr)_150px_150px_auto]">
+    <Panel title="Order Filters" subtitle="Date presets filter by CRM verified order date (not dispatch date). Search runs only after submit.">
+      <form onSubmit={e=>{e.preventDefault();setPage(1);setSearch(input.trim());}} className="grid gap-2 sm:grid-cols-[minmax(200px,1fr)_160px_150px_150px_auto]">
         <div className="relative"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"/><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Search party / item / order ID..." className={`${inputClass} pl-7`}/></div>
-        <label className="text-[10px] font-semibold text-slate-500">From<input type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1);}} className={`${inputClass} mt-1`}/></label>
-        <label className="text-[10px] font-semibold text-slate-500">To<input type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1);}} className={`${inputClass} mt-1`}/></label>
+        <select value={period} onChange={e=>{setPeriod(e.target.value);setPage(1);}} className={inputClass} aria-label="CRM verified order date range">
+          <option value="latest_day">Latest Day</option><option value="yesterday">Yesterday</option><option value="last_7_days">Last 7 Days</option><option value="last_30_days">Last 30 Days</option><option value="custom">Custom Range</option><option value="all">All</option>
+        </select>
+        {period === "custom" && <>
+          <label className="text-[10px] font-semibold text-slate-500">From<input type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1);}} className={`${inputClass} mt-1`}/></label>
+          <label className="text-[10px] font-semibold text-slate-500">To<input type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1);}} className={`${inputClass} mt-1`}/></label>
+        </>}
         <button className={btnPrimary}><Search size={13}/> Apply</button>
       </form>
     </Panel>

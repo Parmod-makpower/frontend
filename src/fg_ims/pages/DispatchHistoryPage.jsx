@@ -10,6 +10,7 @@ import { canDispatch } from "../components/fgimsUtils";
 export default function DispatchHistoryPage() {
   const { user } = useAuth();
   const canImportLegacy = canDispatch(user);
+  const [period, setPeriod] = useState("last_30_days");
   const [from, setFrom] = useState(daysAgoISO(29));
   const [to, setTo] = useState(todayISO());
   const [searchInput, setSearchInput] = useState("");
@@ -32,8 +33,7 @@ export default function DispatchHistoryPage() {
     setError("");
     try {
       const r = await getFGIMS("dispatches", {
-        from_date: from,
-        to_date: to,
+        ...(period === "custom" ? { from_date: from, to_date: to } : period === "all" ? {} : { period }),
         page,
         page_size: PAGE_SIZE,
         ...(search ? { search } : {}),
@@ -46,7 +46,7 @@ export default function DispatchHistoryPage() {
     } finally {
       setLoading(false);
     }
-  }, [from, to, page, search, locationFilter]);
+  }, [period, from, to, page, search, locationFilter]);
 
   useEffect(() => {
     load();
@@ -208,7 +208,7 @@ export default function DispatchHistoryPage() {
 
       <Panel
         title={`Dispatch log · ${fmt(count)} records`}
-        subtitle="Server-filtered by date range, order ID, party name, or location"
+        subtitle="Server-filtered by dispatch date, order ID, party name, or location"
       >
         <form
           onSubmit={(e) => {
@@ -216,7 +216,7 @@ export default function DispatchHistoryPage() {
             setPage(1);
             setSearch(searchInput.trim());
           }}
-          className="mb-3 grid gap-2 sm:grid-cols-[1fr_160px_145px_145px_auto]"
+          className="mb-3 grid gap-2 sm:grid-cols-[1fr_160px_160px_145px_145px_auto]"
         >
           <div className="relative">
             <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -252,6 +252,15 @@ export default function DispatchHistoryPage() {
             <option value="Delhi">Delhi</option>
             <option value="Mumbai">Mumbai</option>
           </select>
+          <select value={period} onChange={(e) => { setPeriod(e.target.value); setPage(1); }} className={selectClass} aria-label="Dispatch date range">
+            <option value="latest_day">Latest Day</option>
+            <option value="yesterday">Yesterday</option>
+            <option value="last_7_days">Last 7 Days</option>
+            <option value="last_30_days">Last 30 Days</option>
+            <option value="custom">Custom Range</option>
+            <option value="all">All</option>
+          </select>
+          {period === "custom" && <>
           <input
             type="date"
             value={from}
@@ -270,6 +279,7 @@ export default function DispatchHistoryPage() {
             }}
             className={inputClass}
           />
+          </>}
           <button type="submit" className={btnPrimary}>
             <Search size={13} /> Filter
           </button>

@@ -116,7 +116,7 @@ export default function DispatchPage() {
   const [remarks, setRemarks] = useState("");
   const [qty, setQty] = useState({});
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -166,10 +166,6 @@ export default function DispatchPage() {
     }
   }, []);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
   // Debounced server search with an in-memory query cache. Keep current options
   // visible while the next query is loading to avoid flicker while typing.
   useEffect(() => {
@@ -192,7 +188,7 @@ export default function DispatchPage() {
     searchTimer.current = setTimeout(async () => {
       setSearchLoading(true);
       try {
-        const result = await getFGIMS("pending", { search, page: 1, page_size: 20 });
+        const result = await getFGIMS("pending", { search, page: 1, page_size: 10 });
         if (requestId === searchRequestRef.current) {
           const found = rowsOf(result);
           searchCacheRef.current.set(cacheKey, found);

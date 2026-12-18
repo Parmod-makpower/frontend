@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   Archive,
@@ -28,7 +28,10 @@ import { useAuth } from '../../context/AuthContext';
 
 const nice = (s) =>
   ({
-    SALES: 'Sales',
+    SALES: 'Sales (Legacy)',
+    RM_SALE: 'RM Sale',
+    FG_SALE: 'FG Sale',
+    REWORK_SALE: 'Rework Sale',
     PURCHASE_FG: 'Purchase FG',
     PURCHASE_STORE: 'Purchase Store',
     REWORK: 'Rework',
@@ -69,6 +72,8 @@ export default function DocumentDetailPage() {
   const isAccess = !!(capabilities?.is_admin || capabilities?.is_account_member);
   const isAdmin = !!capabilities?.is_admin;
   const [deleteSelection, setDeleteSelection] = useState([]);
+  const swipeStartRef = useRef(null);
+  const swipeMovedRef = useRef(false);
 
   async function load() {
     try {
@@ -189,13 +194,29 @@ export default function DocumentDetailPage() {
     if (activeIdx >= 0 && activeIdx < pages.length - 1) setSelected(pages[activeIdx + 1].id);
   }
 
+  function onGalleryTouchStart(e) {
+    swipeStartRef.current = e.touches?.[0]?.clientX ?? null;
+  }
+
+  function onGalleryTouchEnd(e) {
+    if (swipeStartRef.current == null) return;
+    const endX = e.changedTouches?.[0]?.clientX ?? swipeStartRef.current;
+    const delta = endX - swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (zoomed || Math.abs(delta) < 45) return;
+    swipeMovedRef.current = true;
+    if (delta < 0) goNextPage();
+    else goPrevPage();
+  }
+
+
   return (
     <div className="space-y-4 pb-6">
       <MobilePageHeader title="Gallery" />
 
       {/* FULLSCREEN PHOTO GALLERY LIGHTBOX */}
       {lightboxOpen && current && (
-        <div className="fixed inset-0 z-999 bg-black flex flex-col justify-between select-none">
+        <div className="fixed inset-0 z-999 bg-black flex flex-col justify-between select-none mb-0">
           <div className="pt-safe px-4 py-3 flex items-center justify-between bg-gradient-to-b from-black/85 to-transparent z-10 text-white">
             <button
               onClick={() => setLightboxOpen(false)}
@@ -233,7 +254,9 @@ export default function DocumentDetailPage() {
 
           <div
             onDoubleClick={() => setZoomed(!zoomed)}
-            className="relative flex-1 flex items-center justify-center overflow-auto p-2"
+            onTouchStart={onGalleryTouchStart}
+            onTouchEnd={onGalleryTouchEnd}
+            className="relative flex-1 flex items-center justify-center overflow-auto p-2 touch-pan-y"
           >
             <img
               src={current.webp_url || current.original_url}
@@ -264,7 +287,7 @@ export default function DocumentDetailPage() {
           </div>
 
           <div className="pb-safe px-4 py-3 bg-gradient-to-t from-black via-black/90 to-transparent">
-            <div className="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar">
+            <div className="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar touch-pan-x">
               {pages.map((p) => (
                 <button
                   key={p.id}
@@ -340,7 +363,7 @@ export default function DocumentDetailPage() {
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Document Pages</h2>
               <p className="text-xs text-slate-500">
-                {uploadedCount} of {doc.page_count} pages uploaded · Tap photo for fullscreen
+                {uploadedCount} of {doc.page_count} pages uploaded 
               </p>
             </div>
 
@@ -378,11 +401,21 @@ export default function DocumentDetailPage() {
             </div>
           </div>
 
-          <div className="relative rounded-lg bg-slate-950 min-h-[300px] sm:min-h-[460px] flex items-center justify-center overflow-hidden group">
+          <div
+            onTouchStart={onGalleryTouchStart}
+            onTouchEnd={onGalleryTouchEnd}
+            className="relative rounded-lg bg-slate-950 min-h-[300px] sm:min-h-[460px] flex items-center justify-center overflow-hidden group touch-pan-y"
+          >
             {current ? (
               <>
                 <img
-                  onClick={() => setLightboxOpen(true)}
+                  onClick={() => {
+                    if (swipeMovedRef.current) {
+                      swipeMovedRef.current = false;
+                      return;
+                    }
+                    setLightboxOpen(true);
+                  }}
                   src={current.webp_url || current.original_url}
                   alt="Selected document page"
                   className="max-w-full max-h-[600px] object-contain cursor-zoom-in"
@@ -424,7 +457,7 @@ export default function DocumentDetailPage() {
           </div>
 
           {/* Horizontal Thumbnail Strip */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 touch-pan-x">
             {pages.map((p) => (
               <button
                 key={p.id}

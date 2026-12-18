@@ -54,12 +54,12 @@ export default function NotInStockPage() {
 
   const exportCsv = () => exportRowsToCsv(
     ["Date", "Order", "Source Order", "Party", "Party ID", "CRM", "Product", "Product ID", "Original Qty", "Dispatched Qty", "Not In Stock Qty"],
-    rows.map(r => [r.verified_at, r.crm_order_code, r.source_order_id, r.party_name, r.party_id, r.crm_user_name, r.product_name, r.product_id, r.original_quantity, r.dispatched_quantity, r.remaining_quantity]),
+    rows.map(r => [r.dispatch_date, r.crm_order_code, r.source_order_id, r.party_name, r.party_id, r.crm_user_name, r.product_name, r.product_id, r.original_quantity, r.dispatched_quantity, r.remaining_quantity]),
     `fg-ims-not-in-stock-${period}-page-${page}.csv`
   );
 
   const columns = [
-    { key: "verified_at", label: "Date", render: (_, r) => r.verified_at ? new Date(r.verified_at).toLocaleDateString("en-IN") : "—" },
+    { key: "dispatch_date", label: "Dispatch Date", render: (_, r) => r.dispatch_date ? new Date(`${r.dispatch_date}T00:00:00`).toLocaleDateString("en-IN") : "—" },
     { key: "crm_order_code", label: "CRM Order", render: (_, r) => <span className="font-bold text-blue-700">{r.crm_order_code}</span> },
     { key: "source_order_id", label: "Source Order" },
     { key: "party_name", label: "Party", render: (_, r) => <div><div className="font-semibold">{r.party_name}</div><div className="text-[10px] text-slate-400">Party ID: {r.party_id}</div></div> },
@@ -72,10 +72,10 @@ export default function NotInStockPage() {
 
   return <>
     <PageTitle eyebrow="PENDING DISPATCH INTELLIGENCE" title="Not In Stock"
-      subtitle="One flat row per CRM order item. Search by order, party name or ID, product name or ID."
+      subtitle="One flat row per item with a remaining balance, dated by its latest dispatch entry. Orders with no dispatch entry are excluded."
       actions={<><button type="button" className={btnSecondary} onClick={load} disabled={loading}><RefreshCw size={13} className={loading ? "animate-spin" : ""}/> Refresh</button><button type="button" className={btnSecondary} onClick={exportCsv} disabled={!rows.length}><Download size={13}/> Export Page</button></>} />
 
-    <Panel title="Report Filters" subtitle="Latest day's pending items load first. Use search for Party ID or Product ID as well.">
+    <Panel title="Report Filters" subtitle="Date filters use the latest dispatch entry date, not the CRM order date. Use search for Party ID or Product ID as well.">
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-[180px] text-[11px] font-semibold text-slate-600">Date Range<select value={period} onChange={e => { setPeriod(e.target.value); setPage(1); }} className={`${inputClass} mt-1`}>
           {PRESETS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}

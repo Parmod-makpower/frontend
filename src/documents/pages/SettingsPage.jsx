@@ -14,12 +14,14 @@ import MobilePageHeader from '../../components/MobilePageHeader';
 import { useCachedSSUsers } from '../../auth/useSS';
 
 const teams = [
-  'SALES', 'PURCHASE_FG', 'PURCHASE_STORE', 'REWORK',
-  'VENDOR_REJECTION', 'CUSTOMER_REJECTION', 'PRODUCTION', 'ACCOUNT',
+  'PURCHASE_FG', 'PURCHASE_STORE', 'RM_SALE', 'FG_SALE', 'REWORK_SALE',
+  'REWORK', 'VENDOR_REJECTION', 'CUSTOMER_REJECTION', 'PRODUCTION', 'ACCOUNT',
+  'SALES',
 ];
 const teamLabel = (value) => ({
-  SALES: 'Sales', PURCHASE_FG: 'Purchase FG', PURCHASE_STORE: 'Purchase Store',
-  REWORK: 'Rework', VENDOR_REJECTION: 'Vender Rejection',
+  SALES: 'Sales (Legacy)', RM_SALE: 'RM Sale', FG_SALE: 'FG Sale', REWORK_SALE: 'Rework Sale',
+  PURCHASE_FG: 'Purchase FG', PURCHASE_STORE: 'Purchase Store',
+  REWORK: 'Rework', VENDOR_REJECTION: 'Vendor Rejection',
   CUSTOMER_REJECTION: 'Customer Rejection', PRODUCTION: 'Production', ACCOUNT: 'Account',
 }[value] || value);
 
@@ -209,7 +211,7 @@ export default function SettingsPage() {
   const [members, setMembers] = useState([]);
 
   const [user, setUser] = useState(null);
-  const [team, setTeam] = useState('SALES');
+  const [team, setTeam] = useState('PURCHASE_FG');
   const [head, setHead] = useState(false);
   const [canUpload, setCanUpload] = useState(true);
 
