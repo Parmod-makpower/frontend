@@ -75,7 +75,8 @@ export default function ProductDetailPage() {
     useCachedProducts();
 
   const { data: schemes = [], isLoading: isSchemeLoading } = useSchemes();
-
+const canViewActualStock =
+  String(user?.user_id || "").trim().toUpperCase() === "RW0001";
   const {
     selectedProducts,
     addProduct,
@@ -367,6 +368,13 @@ export default function ProductDetailPage() {
                   In Stock
                 </span>
               )}
+              {canViewActualStock && (
+    <span className="inline-flex items-center ms-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 ">      
+      <span className="tabular-nums">
+        Stock : {currentStock.toLocaleString("en-IN")}
+      </span>
+    </span>
+  )}
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-3 border-b border-slate-100 pb-5">

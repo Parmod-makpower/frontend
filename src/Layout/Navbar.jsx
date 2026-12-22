@@ -91,6 +91,8 @@ export default function Navbar({
   setSidebarCollapsed,
 }) {
   const { user, logout } = useAuth();
+  const canViewActualStock =
+  String(user?.user_id || "").trim().toUpperCase() === "RW0001";
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -119,6 +121,7 @@ export default function Navbar({
 
   const profileRef = useRef(null);
   const searchRef = useRef(null);
+  
 
   /* =========================================================
      SELECTED PRODUCTS
@@ -731,7 +734,7 @@ export default function Navbar({
     }
 
 
-    if (["AC", "PUR", "RW", "REJ"].includes(user?.role)) {
+    if (["AC", "PUR", "REJ"].includes(user?.role)) {
       items.push(
         {
           label: "Dashboard",
@@ -751,6 +754,32 @@ export default function Navbar({
         },
       );
     }
+
+      if (user?.role === "RW") {
+      items.push(
+         {
+          label: "Dashboard",
+          path: "/home",
+          icon: <FaHome />,
+          end: true,
+        },
+        {
+          label: "Galary",
+          path: "/documents/list",
+          icon: <FaImage />,
+        },
+        {
+          label: "Categories",
+          path: "/all-categories",
+          icon: <FaList />,
+        },
+         {
+          label: "Schemes",
+          path: "/user-schemes",
+          icon: <FaGift />,
+        },
+      
+      )}
 
      if (user?.role === "DIS") {
       items.push(
@@ -1414,6 +1443,7 @@ export default function Navbar({
                                 {outOfStock
                                   ? "Out of Stock"
                                   : "In Stock"}
+                                  
                               </span>
 
                               {hasScheme(
@@ -1579,6 +1609,28 @@ export default function Navbar({
                                 )}
                               </div>
                             )}
+                          {canViewActualStock && (
+  <span
+    className="
+      ml-2
+      inline-flex
+      items-center
+      gap-1.5
+      rounded-lg
+      border
+      border-blue-200
+      bg-blue-50
+      px-2.5
+      py-1
+      text-[10px]
+      font-extrabold
+      tabular-nums
+      text-blue-700
+      shadow
+      whitespace-nowrap
+    "
+  >{Number(currentStock).toLocaleString("en-IN")} </span>
+)}
                         </div>
                       );
                     }
