@@ -34,6 +34,8 @@ export default function DispatchHistoryPage() {
   const [page, setPage] = useState(1);
   const [count, setCount] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [processingImport, setProcessingImport] = useState(false);
   const [importSummary, setImportSummary] = useState(null);
   const fileRef = useRef(null);
 
@@ -96,9 +98,14 @@ export default function DispatchHistoryPage() {
     const file = input.files?.[0];
     if (!file) return;
     setUploading(true);
+    setUploadProgress(0);
+    setProcessingImport(false);
     setImportSummary(null);
     try {
-      const result = await uploadLegacyDispatchFile(file);
+      const result = await uploadLegacyDispatchFile(file, (value) => {
+        setUploadProgress(value);
+        if (value >= 100) setProcessingImport(true);
+      });
       setImportSummary(result);
       if (Number(result.skipped || 0) > 0) {
         const firstError = result.errors?.[0];
@@ -115,6 +122,8 @@ export default function DispatchHistoryPage() {
       toast.error(errorMessage(err), { duration: 9000 });
     } finally {
       setUploading(false);
+      setProcessingImport(false);
+      setUploadProgress(0);
       input.value = "";
     }
   };
@@ -178,16 +187,28 @@ export default function DispatchHistoryPage() {
         </div>
       </Panel>
 
-      {importSummary && (
+      {(importSummary || uploading) && (
         <Panel title="Last Import Summary" subtitle="The import report is limited to the first 100 row-level errors.">
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+          {uploading && (
+            <div className="mb-4 rounded-lg border border-blue-100 bg-blue-50/60 p-3">
+              <div className="mb-2 flex items-center justify-between gap-3 text-xs">
+                <span className="font-semibold text-slate-700">{processingImport ? "File uploaded · Processing records on server…" : "Uploading Excel file…"}</span>
+                <span className="font-bold tabular-nums text-blue-700">{uploadProgress}%</span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-blue-100">
+                <div className={`h-full rounded-full bg-blue-600 transition-all duration-300 ${processingImport ? "animate-pulse" : ""}`} style={{ width: `${uploadProgress}%` }} />
+              </div>
+              <p className="mt-2 text-[10px] text-slate-500">Large files may take time after upload while rows are validated and saved. Please keep this page open.</p>
+            </div>
+          )}
+          {importSummary && <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
             <span>Processed: <b>{Number(importSummary.processed || 0).toLocaleString("en-IN")}</b></span>
             <span>Created: <b className="text-emerald-700">{Number(importSummary.created || 0).toLocaleString("en-IN")}</b></span>
             <span>Updated: <b className="text-blue-700">{Number(importSummary.updated || 0).toLocaleString("en-IN")}</b></span>
             <span>Unchanged: <b>{Number(importSummary.unchanged || 0).toLocaleString("en-IN")}</b></span>
             <span>Skipped: <b className="text-rose-700">{Number(importSummary.skipped || 0).toLocaleString("en-IN")}</b></span>
-          </div>
-          {!!importSummary.errors?.length && (
+          </div>}
+          {!!importSummary?.errors?.length && (
             <div className="mt-3 max-h-48 overflow-auto rounded border border-rose-100 bg-rose-50/50 p-2 text-[11px]">
               {importSummary.errors.slice(0, 20).map((item, index) => (
                 <div key={`${item.row}-${index}`} className="border-b border-rose-100 py-1 last:border-0">
