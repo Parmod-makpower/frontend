@@ -27,6 +27,7 @@ export default function CRMVerifiedTable({
               <th className="p-1 border border-gray-500">Category</th>
               <th className="p-1 border border-gray-500">Product</th>
               <th className="p-1 border border-gray-500">Qty</th>
+              {user?.role == "ADMIN" && (<th className="p-1 border border-gray-500">Balance</th>)}
               <th className="p-1 border border-gray-500">Carton</th>
               <th className="p-1 border border-gray-500">Price</th>
               <th className="p-1 border border-gray-500">Total</th>
@@ -60,6 +61,7 @@ export default function CRMVerifiedTable({
                       <td className="p-1 border-b border-r border-gray-400">{r.sub_category}</td>
                       <td className="p-1 border-b border-r border-gray-400">{r.product_name}</td>
                       <td className="p-1 border-b border-r border-gray-400 bg-yellow-100">{r.quantity}</td>
+                     {user?.role == "ADMIN" && (<td className="p-1 border-b border-r border-gray-400 bg-red-400">{r.balance}</td>)}
                       <td className="p-1 border-b border-r border-gray-400">{r.cartoon_size ?? "-"}</td>
                       <td className="p-1 border-b border-r border-gray-400">{price.toFixed(1)}</td>
                       <td className="p-1 border-b border-r border-gray-400 bg-blue-100">{total}</td>

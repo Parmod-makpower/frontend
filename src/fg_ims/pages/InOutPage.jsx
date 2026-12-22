@@ -1,10 +1,10 @@
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { useCachedProducts } from "../../hooks/useCachedProducts";
 
 import {
   Plus,
   Trash2,
-  RefreshCw,
   Search,
   Save,
   CheckCircle2,
@@ -21,17 +21,13 @@ import {
   errorMessage,
 } from "../api/fgImsApi";
 
-import { todayISO, fmt } from "../components/fgimsUtils";
+import { todayISO } from "../components/fgimsUtils";
 
 import {
   PageTitle,
-  Spinner,
   ErrorState,
   btnSecondary,
-  PageControls,
 } from "../components/FGIMSUI";
-
-const PAGE_SIZE = 50;
 
 const blankLine = () => ({
   key: `${Date.now()}-${Math.random()}`,
@@ -52,67 +48,31 @@ export default function InOutPage() {
     Array.from({ length: 8 }, blankLine)
   );
 
-  const [rows, setRows] = useState([]);
-
-  const [page, setPage] = useState(1);
-  const [count, setCount] = useState(0);
-
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   const [activeDropdown, setActiveDropdown] = useState(null);
-
-  const timers = useRef({});
-  const latest = useRef({});
+  const { data: allProducts = [] } = useCachedProducts();
 
   // ------------------------------------------
   // LOAD DATA
   // ------------------------------------------
 
-  const load = useCallback(async (pageNo = 1, force = false) => {
-    if (!force) setLoading(true);
+  const load = useCallback(async (_pageNo = 1, force = false) => {
     setError("");
 
     try {
-      const [nameRes, entryRes] = await Promise.all([
-        (force ? refreshFGIMS : getFGIMS)("receivedFrom"),
-
-        (force ? refreshFGIMS : getFGIMS)("inout", {
-          page: pageNo,
-          page_size: PAGE_SIZE,
-        }),
-      ]);
-
+      const nameRes = await (force ? refreshFGIMS : getFGIMS)("receivedFrom");
       setNames(rowsOf(nameRes));
-
-      setRows(rowsOf(entryRes));
-
-      setCount(Number(entryRes?.count || 0));
-
-      setPage(Number(entryRes?.page || pageNo));
 
     } catch (e) {
       setError(errorMessage(e));
-    } finally {
-      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     load(1);
   }, [load]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => load(page, true), 5 * 60 * 1000);
-    return () => window.clearInterval(timer);
-  }, [load, page]);
-
-  useEffect(() => {
-    return () => {
-      Object.values(timers.current).forEach(clearTimeout);
-    };
-  }, []);
 
   // ------------------------------------------
   // UPDATE ITEM ROW
@@ -133,42 +93,21 @@ export default function InOutPage() {
   // ------------------------------------------
 
   const searchProduct = (key, query) => {
+    const term = String(query || "").trim().toLowerCase();
+    const options = term.length < 1
+      ? []
+      : allProducts.filter((product) => {
+          const name = String(product.product_name || product.name || "").toLowerCase();
+          const id = String(product.product_id || product.id || "").toLowerCase();
+          return name.includes(term) || id.includes(term);
+        }).slice(0, 20);
+
     updateLine(key, {
       query,
       product: null,
-      options: [],
+      options,
     });
-
-    latest.current[key] = query;
-
-    clearTimeout(timers.current[key]);
-
-    if (query.trim().length < 2) {
-      setActiveDropdown(null);
-      return;
-    }
-
-    setActiveDropdown(key);
-
-    timers.current[key] = setTimeout(async () => {
-      try {
-        const res = await getFGIMS("inoutProducts", {
-          search: query.trim(),
-          page_size: 20,
-        });
-
-        if (latest.current[key] === query) {
-          updateLine(key, {
-            options: rowsOf(res),
-          });
-        }
-
-      } catch (e) {
-        if (latest.current[key] === query) {
-          toast.error(errorMessage(e));
-        }
-      }
-    }, 300);
+    setActiveDropdown(options.length ? key : null);
   };
 
   // ------------------------------------------
@@ -176,10 +115,6 @@ export default function InOutPage() {
   // ------------------------------------------
 
   const selectProduct = (key, product) => {
-    clearTimeout(timers.current[key]);
-
-    latest.current[key] = product.product_name || "";
-
     updateLine(key, {
       product,
       query: product.product_name || product.name || "",
@@ -197,7 +132,7 @@ export default function InOutPage() {
     const name = received.trim();
 
     if (!name) {
-      return toast.error("Received From name enter karein.");
+      return toast.error("Enter a Received From name.");
     }
 
     try {
@@ -215,9 +150,7 @@ export default function InOutPage() {
 
       setReceived(saved.name);
 
-      toast.success(
-        "Received From dropdown mein save ho gaya."
-      );
+      toast.success("Received From option saved.");
 
     } catch (e) {
       toast.error(errorMessage(e));
@@ -257,9 +190,7 @@ export default function InOutPage() {
     const valid = validLines;
 
     if (!valid.length) {
-      return toast.error(
-        "Kam se kam ek product select karein."
-      );
+      return toast.error("Select at least one product.");
     }
 
     if (
@@ -270,15 +201,11 @@ export default function InOutPage() {
           Number(x.quantity) < 1
       )
     ) {
-      return toast.error(
-        "Har row mein product aur positive whole quantity honi chahiye."
-      );
+      return toast.error("Each row must have a product and a positive whole quantity.");
     }
 
     if (!received.trim()) {
-      return toast.error(
-        "Received From / Location enter karein."
-      );
+      return toast.error("Enter Received From / Location.");
     }
 
     setSaving(true);
@@ -298,7 +225,7 @@ export default function InOutPage() {
       });
 
       toast.success(
-        `${valid.length} ${direction} entries save ho gayi. Main FG sheet sync status register mein dikhega.`
+        `${valid.length} ${direction} entries saved successfully.`
       );
 
       setLines(
@@ -307,7 +234,7 @@ export default function InOutPage() {
 
       setActiveDropdown(null);
 
-      await load(1);
+      await load(1, true);
 
     } catch (e) {
       toast.error(errorMessage(e));
@@ -316,44 +243,19 @@ export default function InOutPage() {
     }
   };
 
-  // ------------------------------------------
-  // REGISTER STATUS
-  // ------------------------------------------
-
-  const pages = Math.max(
-    1,
-    Math.ceil(count / PAGE_SIZE)
-  );
-
   return (
     <>
       <PageTitle
         eyebrow="MAIN FG · MATERIAL MOVEMENT"
         title="Stock IN / OUT"
         subtitle="Record stock inward and outward entries and track Main FG sheet synchronization."
-        actions={
-          <button
-            type="button"
-            className={btnSecondary}
-            onClick={() => load(page, true)}
-            disabled={loading}
-          >
-            <RefreshCw
-              size={13}
-              className={
-                loading ? "animate-spin" : ""
-              }
-            />
-            Refresh
-          </button>
-        }
       />
 
       {error && (
         <div className="mb-4">
           <ErrorState
             error={error}
-            onRetry={() => load(page)}
+            onRetry={() => load(1, true)}
           />
         </div>
       )}
@@ -799,191 +701,6 @@ export default function InOutPage() {
 
       </form>
 
-      {/* ---------------------------------- */}
-      {/* IN / OUT REGISTER */}
-      {/* ---------------------------------- */}
-
-      <section className="overflow-hidden rounded border border-slate-200 bg-white shadow-sm">
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-3">
-
-          <div>
-
-            <h2 className="text-sm font-extrabold text-slate-800">
-              IN / OUT Register
-            </h2>
-
-            <p className="mt-0.5 text-[10px] text-slate-500">
-              {fmt(count)} entries · newest first
-            </p>
-
-          </div>
-
-          <button
-            type="button"
-            onClick={() => load(page, true)}
-            disabled={loading}
-            className={btnSecondary}
-          >
-
-            <RefreshCw
-              size={12}
-              className={
-                loading ? "animate-spin" : ""
-              }
-            />
-
-            Refresh
-
-          </button>
-
-        </div>
-
-        {loading ? (
-
-          <Spinner label="Loading register..." />
-
-        ) : (
-
-          <div className="overflow-x-auto">
-
-            <table className="w-full min-w-[760px] border-collapse text-left text-xs">
-
-              <thead className="bg-slate-50 text-slate-600">
-
-                <tr>
-
-                  {[
-                    "Date",
-                    "Type",
-                    "Item Name",
-                    "Qty",
-                    "Received From",
-                    "Sheet Status",
-                  ].map((x) => (
-
-                    <th
-                      key={x}
-                      className="border-b border-slate-200 px-3 py-2.5 font-extrabold"
-                    >
-                      {x}
-                    </th>
-
-                  ))}
-
-                </tr>
-
-              </thead>
-
-              <tbody>
-
-                {rows.map((row) => (
-
-                  <tr
-                    key={row.id}
-                    className="border-b border-slate-100 hover:bg-slate-50"
-                  >
-
-                    <td className="whitespace-nowrap px-3 py-2.5 text-slate-600">
-                      {row.transaction_date}
-                    </td>
-
-                    <td className="px-3 py-2.5">
-
-                      <span
-                        className={`inline-flex rounded border px-2 py-1 text-[10px] font-extrabold ${
-                          row.direction === "IN"
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-rose-200 bg-rose-50 text-rose-700"
-                        }`}
-                      >
-                        {row.direction}
-                      </span>
-
-                    </td>
-
-                    <td className="px-3 py-2.5 font-semibold text-slate-800">
-                      {row.product_name}
-                    </td>
-
-                    <td className="px-3 py-2.5 text-right font-extrabold tabular-nums text-slate-800">
-                      {row.direction === "OUT" ? "-" : "+"}
-                      {fmt(row.quantity)}
-                    </td>
-
-                    <td className="px-3 py-2.5 text-slate-600">
-                      {row.received_from_name || "—"}
-                    </td>
-
-                    <td className="px-3 py-2.5">
-
-                      {row.sheet_sync_error ? (
-
-                        <span
-                          title={row.sheet_sync_error}
-                          className="font-bold text-rose-600"
-                        >
-                          Failed
-                        </span>
-
-                      ) : row.sheet_synced_at ? (
-
-                        <span className="font-bold text-emerald-700">
-                          Synced
-                        </span>
-
-                      ) : (
-
-                        <span className="font-bold text-amber-600">
-                          Pending
-                        </span>
-
-                      )}
-
-                    </td>
-
-                  </tr>
-
-                ))}
-
-                {!rows.length && (
-
-                  <tr>
-
-                    <td
-                      colSpan={6}
-                      className="p-8 text-center text-xs text-slate-400"
-                    >
-                      No IN / OUT entries yet.
-                    </td>
-
-                  </tr>
-
-                )}
-
-              </tbody>
-
-            </table>
-
-          </div>
-
-        )}
-
-        <PageControls
-          page={page}
-          setPage={(value) =>
-            load(
-              typeof value === "function"
-                ? value(page)
-                : value
-            )
-          }
-          count={count}
-          pageSize={PAGE_SIZE}
-          loading={loading}
-        />
-
-      </section>
 
     </>
   );

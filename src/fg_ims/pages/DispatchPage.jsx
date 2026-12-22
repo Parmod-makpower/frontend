@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
-  getFGIMS,
   refreshFGIMS,
   postFGIMS,
   errorMessage,
@@ -119,8 +118,8 @@ export default function DispatchPage() {
     isFetching: orderDetailFetching,
   } = useQuery({
     queryKey: ["fgims", "pending-order", selectedOrderId],
-    queryFn: () => getFGIMS("pending", { order_id: selectedOrderId }),
-    enabled: Boolean(selectedOrderId && (!selectedOrder || Number(selectedOrder.crm_order_id) !== Number(selectedOrderId))),
+    queryFn: () => refreshFGIMS("pending", { mode: "detail", order_id: selectedOrderId }),
+    enabled: Boolean(selectedOrderId),
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -257,14 +256,6 @@ export default function DispatchPage() {
         };
       }
 
-      if (num > Number(item.pending_quantity)) {
-        return {
-          status: "Error Found",
-          tone: "danger",
-          message: `${item.product_name}: Qty (${num}) exceeds Pending (${item.pending_quantity})`,
-        };
-      }
-
       totalSending += num;
     }
 
@@ -370,7 +361,6 @@ export default function DispatchPage() {
       setOrderNo("");
       setShowOptions(false);
       await queryClient.invalidateQueries({ queryKey: ["fgims", "dispatch-order-ids"] });
-      await queryClient.invalidateQueries({ queryKey: ["fgims", "dispatch-timeline"] });
       queryClient.removeQueries({ queryKey: ["fgims", "pending-order", selectedOrder.crm_order_id] });
     } catch (e) {
       toast.error(errorMessage(e));

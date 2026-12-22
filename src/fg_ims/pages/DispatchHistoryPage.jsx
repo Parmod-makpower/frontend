@@ -1,352 +1,245 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { RefreshCw, Upload, Download, Pencil } from "lucide-react";
 import toast from "react-hot-toast";
-import { RefreshCw, Search, Download, X, Truck, PackageCheck, MapPin } from "lucide-react";
-import { getFGIMS, refreshFGIMS, errorMessage, rowsOf, retryDispatchSheet, downloadLegacyDispatchTemplate, uploadLegacyDispatchFile, getLegacyDispatchImportStatus, startLegacyDispatchImport } from "../api/fgImsApi";
-import { daysAgoISO, todayISO, fmt, dateLabel, exportRowsToCsv } from "../components/fgimsUtils";
-import { PageTitle, Panel, Spinner, ErrorState, DataTable, btnSecondary, btnPrimary, inputClass, selectClass, PageControls, Metric } from "../components/FGIMSUI";
 import { useAuth } from "../../context/AuthContext";
-import { canDispatch } from "../components/fgimsUtils";
+import { roleOf, todayISO } from "../components/fgimsUtils";
+import {
+  getFGIMS, refreshFGIMS, rowsOf, errorMessage,
+  uploadLegacyDispatchFile, downloadLegacyDispatchTemplate,
+  exportFGIMSData, updateFGIMSTransaction,
+} from "../api/fgImsApi";
+import {
+  PageTitle, Panel, Spinner, ErrorState, btnSecondary,
+  inputClass, PageControls,
+} from "../components/FGIMSUI";
+
+const PAGE_SIZE = 50;
+const dateDaysAgo = (days) => {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+};
 
 export default function DispatchHistoryPage() {
   const { user } = useAuth();
-  const canImportLegacy = canDispatch(user);
-  const [period, setPeriod] = useState("last_30_days");
-  const [from, setFrom] = useState(daysAgoISO(29));
-  const [to, setTo] = useState(todayISO());
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [locationFilter, setLocationFilter] = useState("");
-
+  const admin = roleOf(user) === "ADMIN" || !!user?.is_superuser;
+  const crm = roleOf(user) === "CRM";
   const [rows, setRows] = useState([]);
-  const [count, setCount] = useState(0);
-  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [importing, setImporting] = useState(false);
-  const [importJob, setImportJob] = useState(null);
-  const [startingImport, setStartingImport] = useState(false);
-  const fileRef = useRef(null);
   const [error, setError] = useState("");
-  const PAGE_SIZE = 50;
+  const [period, setPeriod] = useState("last_7_days");
+  const [from, setFrom] = useState(dateDaysAgo(6));
+  const [to, setTo] = useState(todayISO());
+  const [page, setPage] = useState(1);
+  const [count, setCount] = useState(0);
+  const [uploading, setUploading] = useState(false);
+  const [importSummary, setImportSummary] = useState(null);
+  const fileRef = useRef(null);
+
+  const dateParams = period === "today"
+    ? { from_date: todayISO(), to_date: todayISO() }
+    : period === "last_7_days"
+      ? { from_date: dateDaysAgo(6), to_date: todayISO() }
+      : period === "last_30_days"
+        ? { from_date: dateDaysAgo(29), to_date: todayISO() }
+        : { ...(from ? { from_date: from } : {}), ...(to ? { to_date: to } : {}) };
 
   const load = useCallback(async (force = false) => {
-    if (!force) setLoading(true);
-    setError("");
     try {
-      const r = await (force ? refreshFGIMS : getFGIMS)("dispatches", {
-        ...(period === "custom" ? { from_date: from, to_date: to } : { period }),
-        page,
-        page_size: PAGE_SIZE,
-      });
-      setRows(rowsOf(r));
-      setCount(Number(r?.count || 0));
-    } catch (e) {
-      setError(errorMessage(e));
+      setError("");
+      setLoading(true);
+      const result = await (force ? refreshFGIMS : getFGIMS)(
+        "dispatches", { page, page_size: PAGE_SIZE, ...dateParams }
+      );
+      setRows(rowsOf(result));
+      setCount(Number(result?.count || 0));
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [period, from, to, page]);
+  }, [page, period, from, to]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-  useEffect(() => {
-    const timer = window.setInterval(() => load(true), 5 * 60 * 1000);
-    return () => window.clearInterval(timer);
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
-  const filteredDispatches = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return rows.filter((row) => {
-      const matchesSearch = !term || [row.order_id, row.source_order_id, row.party_name, row.crm_name, row.dispatch_no]
-        .filter(Boolean).join(" ").toLowerCase().includes(term);
-      const matchesLocation = !locationFilter || String(row.location) === locationFilter || String(row.location_name) === locationFilter;
-      return matchesSearch && matchesLocation;
-    });
-  }, [rows, search, locationFilter]);
-
-  const items = useMemo(
-    () =>
-      filteredDispatches.flatMap((d) =>
-        (d.items || []).map((i) => ({
-          ...i,
-          dispatch_id: d.id,
-          sheet_synced_at: d.sheet_synced_at,
-          sheet_sync_error: d.sheet_sync_error,
-          dispatch_date: d.dispatch_date,
-          party_name: d.party_name,
-          location_name: d.location_name,
-          dispatch_no: d.dispatch_no,
-          remarks: d.remarks,
-          order_id: d.order_id || d.order,
-        }))
-      ),
-    [filteredDispatches]
+  const canEditRow = (row) => admin || (
+    crm && (
+      row.kind === "DISPATCH"
+        ? true
+        : Number(row.created_by_id) === Number(user?.id)
+    )
   );
 
-  const pageUnits = useMemo(() => items.reduce((acc, x) => acc + Number(x.quantity || 0), 0), [items]);
-  const pageParties = useMemo(() => new Set(items.map((x) => x.party_name).filter(Boolean)).size, [items]);
-
-  const downloadTemplate = async () => {
-    try { await downloadLegacyDispatchTemplate(); }
-    catch (e) { toast.error(errorMessage(e)); }
-  };
-
-  const importLegacy = async (file) => {
-    if (!file) return;
-    const valid = /\.(xlsx|xlsm)$/i.test(file.name);
-    if (!valid) { toast.error("Please select an .xlsx or .xlsm Excel file."); return; }
-    if (file.size > 50 * 1024 * 1024) { toast.error("Excel file must be 50 MB or smaller."); return; }
-    setImporting(true);
-    const toastId = toast.loading("Uploading Excel securely...");
+  const editQty = async (row) => {
+    const next = window.prompt(
+      "Enter the updated quantity. Enter 0 to neutralize this entry:",
+      String(Math.abs(row.signed_quantity))
+    );
+    if (next === null) return;
+    const quantity = Number(next);
+    if (!Number.isInteger(quantity) || quantity < 0) {
+      toast.error("Quantity must be a whole number (0 or higher).");
+      return;
+    }
     try {
-      const queued = await uploadLegacyDispatchFile(file);
-      setImportJob({ id: queued.id, status: queued.status || "QUEUED", file_name: queued.file_name || file.name });
-      toast.success("Excel uploaded and verified. Click Start Import when ready.", { id: toastId, duration: 6000 });
-    } catch (e) { toast.error(errorMessage(e), { id: toastId, duration: 9000 }); }
-    finally { setImporting(false); if (fileRef.current) fileRef.current.value = ""; }
-  };
-
-  const startImport = async () => {
-    if (!importJob?.id || startingImport) return;
-    setStartingImport(true);
-    const toastId = toast.loading("Starting import worker...");
-    try {
-      await startLegacyDispatchImport(importJob.id);
-      setImportJob(current => ({ ...current, status: "PROCESSING" }));
-      toast.loading(`Import job #${importJob.id} started. Processing Excel rows...`, { id: toastId });
-      const deadline = Date.now() + 30 * 60 * 1000;
-      let result = null;
-      while (Date.now() < deadline) {
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        result = await getLegacyDispatchImportStatus(importJob.id);
-        setImportJob(current => ({ ...current, ...result }));
-        if (result.status === "COMPLETED") break;
-        if (result.status === "FAILED") throw new Error(result.error_message || "Import failed. Check the job error details.");
-        toast.loading(`Importing · ${fmt(result.rows_read || 0)} rows scanned · ${fmt(result.created || 0)} added`, { id: toastId });
-      }
-      if (result?.status === "COMPLETED") {
-        toast.success(`Import complete · ${fmt(result.created || 0)} added · ${fmt(result.updated || 0)} updated · ${fmt(result.unchanged || 0)} unchanged · ${fmt(result.skipped || 0)} skipped`, { id: toastId, duration: 10000 });
-        load();
-      } else {
-        toast.loading(`Job #${importJob.id} is still processing. You can safely refresh and check its status.`, { id: toastId, duration: 10000 });
-      }
-    } catch (e) { toast.error(errorMessage(e), { id: toastId, duration: 10000 }); }
-    finally { setStartingImport(false); }
-  };
-
-  const retrySheet = async (dispatchId) => {
-    try {
-      await retryDispatchSheet(dispatchId);
-      toast.success("Main FG sheet sync completed.");
-      load();
-    } catch (e) {
-      toast.error(errorMessage(e));
+      await updateFGIMSTransaction(row.id, { quantity });
+      toast.success(quantity === 0 ? "Entry quantity set to 0" : "Transaction updated");
+      await load(true);
+    } catch (err) {
+      toast.error(errorMessage(err));
     }
   };
 
-  const exportPage = () => {
-    exportRowsToCsv(
-      ["Date", "Source Timestamp", "Dispatch Ref", "Order ID", "Party", "Product", "Qty", "Location", "Remarks", "Sheet Status"],
-      items.map((r) => [
-        r.dispatch_date,
-        r.source_timestamp || "",
-        r.dispatch_no,
-        r.order_id,
-        r.party_name,
-        r.product_name,
-        r.quantity,
-        r.location_name,
-        r.remarks || "",
-        r.sheet_sync_error ? "Failed" : r.sheet_synced_at ? "Synced" : "Pending",
-      ]),
-      `fg-ims-dispatch-register-p${page}.csv`
-    );
+  const upload = async (event) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setImportSummary(null);
+    try {
+      const result = await uploadLegacyDispatchFile(file);
+      setImportSummary(result);
+      if (Number(result.skipped || 0) > 0) {
+        const firstError = result.errors?.[0];
+        toast.error(
+          `${result.created || 0} created, ${result.updated || 0} updated, ${result.skipped} skipped${firstError ? ` · Row ${firstError.row}: ${firstError.error}` : ""}`,
+          { duration: 9000 }
+        );
+      } else {
+        toast.success(`Import complete: ${result.created || 0} new, ${result.updated || 0} updated, ${result.unchanged || 0} unchanged`);
+      }
+      setPage(1);
+      await load(true);
+    } catch (err) {
+      toast.error(errorMessage(err), { duration: 9000 });
+    } finally {
+      setUploading(false);
+      input.value = "";
+    }
+  };
+
+  const downloadTemplate = async () => {
+    try { await downloadLegacyDispatchTemplate(); }
+    catch (err) { toast.error(errorMessage(err)); }
+  };
+  const exportData = async () => {
+    try { await exportFGIMSData(); }
+    catch (err) { toast.error(errorMessage(err)); }
+  };
+
+  const changePeriod = (value) => {
+    setPeriod(value);
+    setPage(1);
+    if (value === "custom") {
+      setFrom(dateDaysAgo(6));
+      setTo(todayISO());
+    }
   };
 
   return (
-    <>
-      <PageTitle
-        eyebrow="DISPATCH AUDIT & HISTORY"
-        title="Dispatch register"
-        subtitle="Complete server-paginated history of all FG IMS dispatches with order, party, and location filters."
-        actions={
-          <>
-            <button type="button" className={btnSecondary} onClick={() => load(true)} disabled={loading}>
-              <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageTitle title="Dispatch Register" subtitle="Complete transaction history for Dispatch, IN and OUT." />
+        <div className="flex flex-wrap gap-2">
+          {admin && <>
+            <button className={btnSecondary} onClick={downloadTemplate}><Download size={14} /> Download Template</button>
+            <button className={btnSecondary} onClick={exportData}><Download size={14} /> Export Data</button>
+            <button className={btnSecondary} disabled={uploading} onClick={() => fileRef.current?.click()}>
+              <Upload size={14} /> {uploading ? "Importing…" : "Import Excel"}
             </button>
-            {canImportLegacy && <>
-              <button type="button" className={btnSecondary} onClick={downloadTemplate}>
-                <Download size={13} /> Excel Template
-              </button>
-              <input ref={fileRef} type="file" accept=".xlsx,.xlsm" className="hidden" onChange={e => importLegacy(e.target.files?.[0])} />
-              <button type="button" className={btnSecondary} onClick={() => fileRef.current?.click()} disabled={importing || startingImport}>
-                {importing ? <RefreshCw size={13} className="animate-spin"/> : <Download size={13}/>} Upload Excel
-              </button>
-              {importJob?.status === "QUEUED" && (
-                <button type="button" className={btnPrimary} onClick={startImport} disabled={startingImport}>
-                  {startingImport ? <RefreshCw size={13} className="animate-spin"/> : <Truck size={13}/>} Start Import
-                </button>
-              )}
-            </>}
-            <button type="button" className={btnSecondary} onClick={exportPage} disabled={!items.length}>
-              <Download size={13} /> Export CSV
-            </button>
-          </>
-        }
-      />
-
-      {importJob && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs">
-          <div className="min-w-0">
-            <div className="font-bold text-slate-800">Legacy import · Job #{importJob.id}</div>
-            <div className="truncate text-slate-600">{importJob.file_name || "Uploaded Excel"} · {importJob.status} · {fmt(importJob.rows_read || 0)} rows scanned · {fmt(importJob.created || 0)} added</div>
-            {importJob.error_message && <div className="mt-1 text-rose-700">{importJob.error_message}</div>}
-          </div>
-          <div className="flex items-center gap-2">
-            {importJob.status === "PROCESSING" && <RefreshCw size={14} className="animate-spin text-blue-700" />}
-            {importJob.status === "COMPLETED" && <span className="font-bold text-emerald-700">Completed</span>}
-            {importJob.status === "FAILED" && <span className="font-bold text-rose-700">Failed</span>}
-            <button type="button" className={btnSecondary} onClick={async () => { try { const r = await getLegacyDispatchImportStatus(importJob.id); setImportJob(c => ({ ...c, ...r })); } catch (e) { toast.error(errorMessage(e)); } }}>Check Status</button>
-          </div>
+            <input ref={fileRef} type="file" accept=".xlsx,.xlsm" hidden onChange={upload} />
+          </>}
+          <button className={btnSecondary} onClick={() => load(true)} disabled={loading}>
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+          </button>
         </div>
-      )}
-
-      {/* Quick Page KPIs */}
-      <div className="mb-4 grid grid-cols-3 gap-3">
-        <Metric label="Total dispatch records" value={fmt(count)} note="Matching current filter" icon={Truck} tone="blue" />
-        <Metric label="Units on current page" value={fmt(pageUnits)} note={`${fmt(items.length)} product lines`} icon={PackageCheck} tone="green" />
-        <Metric label="Parties on page" value={fmt(pageParties)} note="Unique party accounts" icon={MapPin} tone="orange" />
       </div>
 
-      <Panel
-        title={`Dispatch log · ${fmt(count)} records`}
-        subtitle="Date range is server-filtered. Order, party, CRM and location filters run locally on the loaded page."
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setSearch(searchInput.trim());
-          }}
-          className="mb-3 grid gap-2 sm:grid-cols-[1fr_160px_160px_145px_145px_auto]"
-        >
-          <div className="relative">
-            <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search Order No. or Party..."
-              className={`${inputClass} pl-7 pr-7`}
-            />
-            {searchInput && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchInput("");
-                  setSearch("");
-                }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
-          <select
-            value={locationFilter}
-            onChange={(e) => {
-              setLocationFilter(e.target.value);
-            }}
-            className={selectClass}
-          >
-            <option value="">All locations</option>
-            <option value="Delhi">Delhi</option>
-            <option value="Mumbai">Mumbai</option>
-          </select>
-          <select value={period} onChange={(e) => { setPeriod(e.target.value); setPage(1); }} className={selectClass} aria-label="Dispatch date range">
-            <option value="today">Today</option>
-            <option value="yesterday">Yesterday</option>
-            <option value="last_7_days">Last 7 Days</option>
-            <option value="last_30_days">Last 30 Days</option>
-            <option value="custom">Custom</option>
-          </select>
+      <Panel title="Date Filter">
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="min-w-[170px] text-[11px] font-semibold text-slate-600">
+            Period
+            <select value={period} onChange={(e) => changePeriod(e.target.value)} className={`${inputClass} mt-1`}>
+              <option value="today">Today</option>
+              <option value="last_7_days">Last 7 Days</option>
+              <option value="last_30_days">Last 30 Days</option>
+              <option value="custom">Custom</option>
+            </select>
+          </label>
           {period === "custom" && <>
-          <input
-            type="date"
-            value={from}
-            onChange={(e) => {
-              setFrom(e.target.value);
-              setPage(1);
-            }}
-            className={inputClass}
-          />
-          <input
-            type="date"
-            value={to}
-            onChange={(e) => {
-              setTo(e.target.value);
-              setPage(1);
-            }}
-            className={inputClass}
-          />
+            <label className="text-[11px] font-semibold text-slate-600">From
+              <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} className={`${inputClass} mt-1`} />
+            </label>
+            <label className="text-[11px] font-semibold text-slate-600">To
+              <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} className={`${inputClass} mt-1`} />
+            </label>
           </>}
-          <button type="submit" className={btnPrimary}>
-            <Search size={13} /> Filter
-          </button>
-        </form>
-
-        {error ? (
-          <ErrorState error={error} onRetry={load} />
-        ) : loading ? (
-          <Spinner label="Loading dispatch register..." />
-        ) : (
-          <>
-            <DataTable
-              compact
-              rows={items}
-              empty="No dispatch records found in this date range"
-              columns={[
-                { key: "dispatch_date", label: "Date", render: dateLabel, nowrap: true },
-                {
-                  key: "dispatch_no",
-                  label: "Dispatch Ref",
-                  render: (v) => <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">{v ? String(v).slice(0, 8) : "—"}</code>,
-                  nowrap: true,
-                },
-                {
-                  key: "order_id",
-                  label: "Order No.",
-                  render: (v) => <b className="font-bold text-slate-900">{v ?? "—"}</b>,
-                  nowrap: true,
-                },
-                { key: "party_name", label: "Party" },
-                { key: "product_name", label: "Product" },
-                { key: "source_timestamp", label: "Source Time", render: (v) => v ? new Date(v).toLocaleString("en-IN") : "—", nowrap: true },
-                {
-                  key: "quantity",
-                  label: "Qty",
-                  align: "right",
-                  render: (v) => <b className="font-extrabold text-blue-700">{fmt(v)}</b>,
-                },
-                { key: "location_name", label: "Location", nowrap: true },
-                {
-                  key: "sheet_synced_at",
-                  label: "Sheet",
-                  render: (_v, row) => row.sheet_sync_error
-                    ? <button type="button" onClick={() => retrySheet(row.dispatch_id)} className="font-semibold text-rose-600 underline" title={row.sheet_sync_error}>Failed · Retry</button>
-                    : row.sheet_synced_at
-                      ? <span className="font-semibold text-emerald-700">Synced</span>
-                      : <span className="text-amber-600">Pending</span>,
-                },
-                {
-                  key: "remarks",
-                  label: "Remarks",
-                  render: (v) => <span className="text-[11px] text-slate-500">{v || "—"}</span>,
-                },
-              ]}
-            />
-            <PageControls page={page} setPage={setPage} count={count} pageSize={PAGE_SIZE} loading={loading} />
-          </>
-        )}
+        </div>
       </Panel>
-    </>
+
+      {importSummary && (
+        <Panel title="Last Import Summary" subtitle="The import report is limited to the first 100 row-level errors.">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+            <span>Processed: <b>{Number(importSummary.processed || 0).toLocaleString("en-IN")}</b></span>
+            <span>Created: <b className="text-emerald-700">{Number(importSummary.created || 0).toLocaleString("en-IN")}</b></span>
+            <span>Updated: <b className="text-blue-700">{Number(importSummary.updated || 0).toLocaleString("en-IN")}</b></span>
+            <span>Unchanged: <b>{Number(importSummary.unchanged || 0).toLocaleString("en-IN")}</b></span>
+            <span>Skipped: <b className="text-rose-700">{Number(importSummary.skipped || 0).toLocaleString("en-IN")}</b></span>
+          </div>
+          {!!importSummary.errors?.length && (
+            <div className="mt-3 max-h-48 overflow-auto rounded border border-rose-100 bg-rose-50/50 p-2 text-[11px]">
+              {importSummary.errors.slice(0, 20).map((item, index) => (
+                <div key={`${item.row}-${index}`} className="border-b border-rose-100 py-1 last:border-0">
+                  <b>Row {item.row}:</b> {item.error}
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      )}
+
+      {error && <ErrorState error={error} onRetry={() => load(true)} />}
+      {loading ? <Spinner /> : (
+        <Panel>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] text-xs">
+              <thead>
+                <tr className="border-b text-left text-slate-500">
+                  <th className="p-2">Date</th>
+                  <th className="p-2">Type</th>
+                  <th className="p-2">Product</th>
+                  <th className="p-2 text-right">Qty</th>
+                  <th className="p-2">External ID</th>
+                  <th className="p-2">Party</th>
+                  <th className="p-2">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.id} className="border-b border-slate-100 hover:bg-slate-50/70">
+                    <td className="p-2 whitespace-nowrap">{row.transaction_date}</td>
+                    <td className="p-2 font-bold">{row.kind}</td>
+                    <td className="p-2">{row.product_name}</td>
+                    <td className={`p-2 text-right tabular-nums font-semibold ${row.signed_quantity < 0 ? "text-rose-700" : "text-emerald-700"}`}>{row.signed_quantity}</td>
+                    <td className="p-2 font-mono break-all">{row.external_id}</td>
+                    <td className="p-2">{row.party_name || "—"}</td>
+                    <td className="p-2">
+                      {canEditRow(row) ? (
+                        <button title="Edit quantity" className="rounded border p-1.5 hover:bg-slate-50" onClick={() => editQty(row)}>
+                          <Pencil size={13} />
+                        </button>
+                      ) : <span className="text-slate-400">—</span>}
+                    </td>
+                  </tr>
+                ))}
+                {!rows.length && <tr><td className="p-5 text-center text-slate-400" colSpan={7}>No transactions found.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <PageControls page={page} setPage={setPage} count={count} pageSize={PAGE_SIZE} loading={loading} />
+        </Panel>
+      )}
+    </div>
   );
 }

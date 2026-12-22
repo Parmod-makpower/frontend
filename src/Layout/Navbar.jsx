@@ -20,7 +20,6 @@ import {
   FaPlus,
   FaSignOutAlt,
   FaChartLine,
-  FaBan,
   FaRoute,
   FaCog,
   FaCommentDots,
@@ -30,7 +29,6 @@ import {
   FaTruck,
   FaTools,
   FaBookOpen,
-  FaUmbrellaBeach,
   FaImage,
 } from "react-icons/fa";
 
@@ -40,6 +38,10 @@ import {
   Tags,
   PanelLeftClose,
   PanelLeftOpen,
+  ActivityIcon,
+  ClipboardList,
+  Boxes,
+  History,
 } from "lucide-react";
 
 import {
@@ -729,7 +731,7 @@ export default function Navbar({
     }
 
 
-    if (["AC", "DIS", "PUR", "RW", "REJ"].includes(user?.role)) {
+    if (["AC", "PUR", "RW", "REJ"].includes(user?.role)) {
       items.push(
         {
           label: "Dashboard",
@@ -749,6 +751,49 @@ export default function Navbar({
         },
       );
     }
+
+     if (user?.role === "DIS") {
+      items.push(
+         {
+          label: "Dashboard",
+          path: "/fg-ims",
+          icon: <FaHome />,
+          end: true,
+        },
+        {
+          label: "Galary",
+          path: "/documents/list",
+          icon: <FaImage />,
+        },
+        {
+          label: "Categories",
+          path: "/all-categories",
+          icon: <FaList />,
+        },
+        {
+          label: "Dispatch",
+          path: "/fg-ims/dispatch",
+          icon: <FaTruck />,
+        },
+        {
+          label: "Timeline",
+          path: "/fg-ims/timeline",
+          icon: <ActivityIcon />,
+        },
+        {
+          label: "In & Out",
+          path: "/fg-ims/ledger",
+          icon: <Boxes />,
+        },
+        {
+          label: "History",
+          path: "/fg-ims/dispatch-history",
+          icon: <History />,
+        },
+       
+      );
+    }
+
 
     return items;
   }, [user?.role, user?.user_id]);
