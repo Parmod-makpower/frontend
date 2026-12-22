@@ -36,8 +36,6 @@ import exportSchemePricePDF from "../utils/exportSchemePricePDF";
 const TARGET_QTY = 4500;
 
 const PRODUCT_IDS = [
-  2014,
-  2015,
   1335,
   1871,
   1321,
