@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { RefreshCw, Upload, Download, Pencil } from "lucide-react";
+import { RefreshCw, Upload, Download, Pencil, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
 import { roleOf, todayISO } from "../components/fgimsUtils";
 import {
   getFGIMS, refreshFGIMS, rowsOf, errorMessage,
   uploadLegacyDispatchFile, downloadLegacyDispatchTemplate,
-  exportFGIMSData, updateFGIMSTransaction,
+  exportFGIMSData, updateFGIMSTransaction, deleteFGIMSTransactions,
 } from "../api/fgImsApi";
 import {
   PageTitle, Panel, Spinner, ErrorState, btnSecondary,
@@ -36,6 +36,9 @@ export default function DispatchHistoryPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState({ phase: "upload", percent: 0, processedRows: 0, totalRows: 0 });
   const [importSummary, setImportSummary] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteProgress, setDeleteProgress] = useState({ status: "", progress_percent: 0, processed_rows: 0, total_rows: 0, deleted_rows: 0 });
   const fileRef = useRef(null);
 
   const dateParams = period === "today"
@@ -71,6 +74,44 @@ export default function DispatchHistoryPage() {
         : Number(row.created_by_id) === Number(user?.id)
     )
   );
+
+  const toggleSelected = (id) => {
+    setSelectedIds((current) => current.includes(id)
+      ? current.filter((value) => value !== id)
+      : [...current, id]
+    );
+  };
+
+  const runDelete = async (payload, label) => {
+    setDeleting(true);
+    setDeleteProgress({ status: "PENDING", progress_percent: 0, processed_rows: 0, total_rows: 0, deleted_rows: 0 });
+    try {
+      const result = await deleteFGIMSTransactions(payload, (progress) => {
+        setDeleteProgress(progress);
+      });
+      toast.success(`${label}: ${Number(result.deleted_rows || 0).toLocaleString("en-IN")} entries deleted.`);
+      setSelectedIds([]);
+      setPage(1);
+      await load(true);
+    } catch (err) {
+      toast.error(errorMessage(err), { duration: 9000 });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const deleteSelected = async () => {
+    if (!selectedIds.length || deleting || uploading) return;
+    if (!window.confirm(`Delete ${selectedIds.length} selected FG transaction(s)? This cannot be undone.`)) return;
+    await runDelete({ ids: selectedIds }, "Selected delete complete");
+  };
+
+  const deleteAll = async () => {
+    if (!admin || deleting || uploading) return;
+    if (!window.confirm("WARNING: Permanently delete ALL FG transactions (Dispatch, IN and OUT)? This does not delete CRM orders, products, users, documents or other app data.")) return;
+    if (!window.confirm("Final confirmation: delete every FG transaction? This action cannot be undone.")) return;
+    await runDelete({ all: true }, "Delete All complete");
+  };
 
   const editQty = async (row) => {
     const next = window.prompt(
@@ -150,7 +191,8 @@ export default function DispatchHistoryPage() {
           {admin && <>
             <button className={btnSecondary} onClick={downloadTemplate}><Download size={14} /> Download Template</button>
             <button className={btnSecondary} onClick={exportData}><Download size={14} /> Export Data</button>
-            <button className={btnSecondary} disabled={uploading} onClick={() => fileRef.current?.click()}>
+            <button className="inline-flex items-center gap-1.5 rounded border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50" onClick={deleteAll} disabled={deleting || uploading}><Trash2 size={14}/>{deleting ? "Deleting…" : "Delete All FG Data"}</button>
+            <button className={btnSecondary} disabled={uploading || deleting} onClick={() => fileRef.current?.click()}>
               <Upload size={14} /> {uploading ? "Importing…" : "Import Excel"}
             </button>
             <input ref={fileRef} type="file" accept=".xlsx,.xlsm" hidden onChange={upload} />
@@ -160,6 +202,31 @@ export default function DispatchHistoryPage() {
           </button>
         </div>
       </div>
+
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-100 bg-rose-50 px-3 py-2">
+          <span className="text-xs font-semibold text-rose-800">{selectedIds.length.toLocaleString("en-IN")} entries selected</span>
+          <button className="inline-flex items-center gap-1.5 rounded border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50" onClick={deleteSelected} disabled={deleting || uploading}>
+            <Trash2 size={13}/>{deleting ? "Deleting…" : "Delete Selected"}
+          </button>
+        </div>
+      )}
+
+      {deleting && (
+        <Panel title="Deleting FG Data" subtitle="Progress is based on records processed by the server, not the browser request.">
+          <div className="mb-2 flex items-center justify-between gap-3 text-xs">
+            <span className="font-semibold text-slate-700">{deleteProgress.status || "Queued"}</span>
+            <span className="font-bold tabular-nums text-rose-700">{Number(deleteProgress.progress_percent || 0)}%</span>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-rose-100">
+            <div className="h-full rounded-full bg-rose-600 transition-all duration-300" style={{ width: `${Math.max(0, Math.min(100, Number(deleteProgress.progress_percent || 0)))}%` }} />
+          </div>
+          <div className="mt-2 flex flex-wrap justify-between gap-2 text-[11px] text-slate-600">
+            <span>Processed: <b>{Number(deleteProgress.processed_rows || 0).toLocaleString("en-IN")}</b> / {Number(deleteProgress.total_rows || 0).toLocaleString("en-IN")}</span>
+            <span>Deleted: <b>{Number(deleteProgress.deleted_rows || 0).toLocaleString("en-IN")}</b></span>
+          </div>
+        </Panel>
+      )}
 
       <Panel title="Date Filter">
         <div className="flex flex-wrap items-end gap-2">
@@ -233,6 +300,7 @@ export default function DispatchHistoryPage() {
             <table className="w-full min-w-[900px] text-xs">
               <thead>
                 <tr className="border-b text-left text-slate-500">
+                  <th className="p-2"><input type="checkbox" aria-label="Select deletable rows on this page" checked={rows.filter(canEditRow).length > 0 && rows.filter(canEditRow).every((row) => selectedIds.includes(row.id))} onChange={(event) => setSelectedIds(event.target.checked ? [...new Set([...selectedIds, ...rows.filter(canEditRow).map((row) => row.id)])] : selectedIds.filter((id) => !rows.some((row) => row.id === id)))} /></th>
                   <th className="p-2">Date</th>
                   <th className="p-2">Type</th>
                   <th className="p-2">Product</th>
@@ -245,6 +313,7 @@ export default function DispatchHistoryPage() {
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id} className="border-b border-slate-100 hover:bg-slate-50/70">
+                    <td className="p-2"><input type="checkbox" aria-label={`Select transaction ${row.id}`} disabled={!canEditRow(row) || deleting} checked={selectedIds.includes(row.id)} onChange={() => toggleSelected(row.id)} /></td>
                     <td className="p-2 whitespace-nowrap">{row.transaction_date}</td>
                     <td className="p-2 font-bold">{row.kind}</td>
                     <td className="p-2">{row.product_name}</td>
@@ -260,7 +329,7 @@ export default function DispatchHistoryPage() {
                     </td>
                   </tr>
                 ))}
-                {!rows.length && <tr><td className="p-5 text-center text-slate-400" colSpan={7}>No transactions found.</td></tr>}
+                {!rows.length && <tr><td className="p-5 text-center text-slate-400" colSpan={8}>No transactions found.</td></tr>}
               </tbody>
             </table>
           </div>

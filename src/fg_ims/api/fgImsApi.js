@@ -18,6 +18,8 @@ export const FGIMS_ENDPOINTS = {
   samplingRecalculate: `${ROOT}sampling/recalculate/`,
   dashboard: `${ROOT}reports/dashboard/`,
   transactionDetail: (id) => `${ROOT}transactions/${id}/`,
+  bulkDelete: `${ROOT}transactions/bulk-delete/`,
+  bulkDeleteStatus: (id) => `${ROOT}transactions/bulk-delete/${id}/`,
   export: `${ROOT}transactions/export/`,
   importTemplate: `${ROOT}transactions/import-template/`,
 };
@@ -273,5 +275,39 @@ export const uploadLegacyDispatchFile = async (file, onProgress) => {
     }
 
     await wait(1500);
+  }
+};
+
+
+// Queue a background delete and poll real server-side progress.
+export const deleteFGIMSTransactions = async (payload, onProgress) => {
+  const response = await API.post(FGIMS_ENDPOINTS.bulkDelete, payload, { timeout: 30000 });
+  const jobId = response?.data?.job?.id;
+  if (!jobId) throw new Error("The server did not return a delete job ID.");
+
+  let consecutivePollErrors = 0;
+  while (true) {
+    try {
+      const statusResponse = await API.get(FGIMS_ENDPOINTS.bulkDeleteStatus(jobId), { timeout: 30000 });
+      const job = statusResponse?.data?.job;
+      if (!job) throw new Error("Could not read delete job status.");
+      consecutivePollErrors = 0;
+      if (typeof onProgress === "function") onProgress(job);
+
+      if (job.status === "COMPLETED") {
+        clearFGIMSGetCache();
+        return job;
+      }
+      if (job.status === "FAILED") {
+        const error = new Error(job.error_message || "The server could not complete the delete job.");
+        error.job = job;
+        throw error;
+      }
+    } catch (error) {
+      if (error?.job) throw error;
+      consecutivePollErrors += 1;
+      if (consecutivePollErrors >= 5) throw error;
+    }
+    await wait(1200);
   }
 };
