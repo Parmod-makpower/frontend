@@ -10,6 +10,7 @@ export const FGIMS_ENDPOINTS = {
   dispatches: `${ROOT}dispatches/`,
   createDispatch: `${ROOT}dispatches/create/`,
   legacyImport: `${ROOT}dispatches/legacy-import/`,
+  legacyImportStatus: (id) => `${ROOT}dispatches/legacy-import/${id}/`,
   inout: `${ROOT}inout/`,
   receivedFrom: `${ROOT}received-from/`,
   samplingProducts: `${ROOT}sampling/products/`,
@@ -17,7 +18,6 @@ export const FGIMS_ENDPOINTS = {
   samplingRecalculate: `${ROOT}sampling/recalculate/`,
   dashboard: `${ROOT}reports/dashboard/`,
   transactionDetail: (id) => `${ROOT}transactions/${id}/`,
-  bulkDelete: `${ROOT}transactions/bulk-delete/`,
   export: `${ROOT}transactions/export/`,
   importTemplate: `${ROOT}transactions/import-template/`,
 };
@@ -201,6 +201,8 @@ export const exportFGIMSData = async () => {
   downloadBlob(r.data, "fg-ims-main-fg-export.xlsx");
 };
 
+const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
 export const uploadLegacyDispatchFile = async (file, onProgress) => {
   if (typeof File === "undefined" || !(file instanceof File)) {
     throw new Error("Please select an Excel workbook.");
@@ -213,34 +215,63 @@ export const uploadLegacyDispatchFile = async (file, onProgress) => {
   const form = new FormData();
   form.append("file", file, file.name);
 
-  // Browser/Axios automatically adds the multipart boundary.
-  const response = await API.post(
-    FGIMS_ENDPOINTS.legacyImport,
-    form,
-    {
-      timeout: 0,
+  // This request only transfers the file. Server-side import runs in a worker.
+  const response = await API.post(FGIMS_ENDPOINTS.legacyImport, form, {
+    timeout: 0,
+    onUploadProgress: (event) => {
+      if (typeof onProgress === "function" && event.total) {
+        onProgress({
+          phase: "upload",
+          percent: Math.min(100, Math.round((event.loaded / event.total) * 100)),
+          loaded: event.loaded,
+          total: event.total,
+        });
+      }
+    },
+  });
 
-      onUploadProgress: (event) => {
-        if (typeof onProgress === "function" && event.total) {
-          onProgress(
-            Math.min(
-              100,
-              Math.round((event.loaded / event.total) * 100)
-            )
-          );
-        }
-      },
+  const jobId = response?.data?.job?.id;
+  if (!jobId) {
+    throw new Error("The server did not return an import job ID.");
+  }
+
+  let consecutivePollErrors = 0;
+  while (true) {
+    try {
+      const statusResponse = await API.get(FGIMS_ENDPOINTS.legacyImportStatus(jobId), {
+        timeout: 30000,
+      });
+      const job = statusResponse?.data?.job;
+      if (!job) throw new Error("Could not read import job status.");
+
+      consecutivePollErrors = 0;
+      if (typeof onProgress === "function") {
+        onProgress({
+          phase: "processing",
+          percent: Number(job.progress_percent || 0),
+          processedRows: Number(job.processed_rows || 0),
+          totalRows: Number(job.total_rows || 0),
+          status: job.status,
+          job,
+        });
+      }
+
+      if (job.status === "COMPLETED") {
+        clearFGIMSGetCache();
+        return job;
+      }
+
+      if (job.status === "FAILED") {
+        const error = new Error(job.error_message || "The server could not process this Excel file.");
+        error.job = job;
+        throw error;
+      }
+    } catch (error) {
+      if (error?.job) throw error;
+      consecutivePollErrors += 1;
+      if (consecutivePollErrors >= 5) throw error;
     }
-  );
 
-  clearFGIMSGetCache();
-
-  return response.data;
-};
-
-
-export const deleteFGIMSTransactions = async (payload) => {
-  const response = await API.post(FGIMS_ENDPOINTS.bulkDelete, payload);
-  clearFGIMSGetCache();
-  return response.data;
+    await wait(1500);
+  }
 };
