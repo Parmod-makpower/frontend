@@ -17,6 +17,7 @@ export const FGIMS_ENDPOINTS = {
   samplingRecalculate: `${ROOT}sampling/recalculate/`,
   dashboard: `${ROOT}reports/dashboard/`,
   transactionDetail: (id) => `${ROOT}transactions/${id}/`,
+  bulkDelete: `${ROOT}transactions/bulk-delete/`,
   export: `${ROOT}transactions/export/`,
   importTemplate: `${ROOT}transactions/import-template/`,
 };
@@ -234,5 +235,12 @@ export const uploadLegacyDispatchFile = async (file, onProgress) => {
 
   clearFGIMSGetCache();
 
+  return response.data;
+};
+
+
+export const deleteFGIMSTransactions = async (payload) => {
+  const response = await API.post(FGIMS_ENDPOINTS.bulkDelete, payload);
+  clearFGIMSGetCache();
   return response.data;
 };

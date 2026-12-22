@@ -9,6 +9,7 @@ import {
   FaHistory,
   FaCamera,
   FaLayerGroup,
+  FaSearch,
 } from "react-icons/fa";
 import { useAuth } from "../context/AuthContext";
 import { useEffect, useState } from "react";
@@ -96,7 +97,7 @@ export default function BottomNav() {
     ],
     RW: [
       { path: "/documents/upload", icon: <FaCamera />, label: "Camera" },
-      { path: "/product-usage", icon: <FaBox />, label: "Camera" },
+      { path: "/product-usage", icon: <FaSearch />, label: "Search" },
       { path: "/documents/list", icon: <FaPhotoFilm />, label: "Galary" },
     ],
     ADMIN: [

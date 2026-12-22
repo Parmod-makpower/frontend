@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { RefreshCw, Upload, Download, Pencil } from "lucide-react";
+import { RefreshCw, Upload, Download, Pencil, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
 import { roleOf, todayISO } from "../components/fgimsUtils";
 import {
   getFGIMS, refreshFGIMS, rowsOf, errorMessage,
   uploadLegacyDispatchFile, downloadLegacyDispatchTemplate,
-  exportFGIMSData, updateFGIMSTransaction,
+  exportFGIMSData, updateFGIMSTransaction, deleteFGIMSTransactions,
 } from "../api/fgImsApi";
 import {
   PageTitle, Panel, Spinner, ErrorState, btnSecondary,
@@ -37,6 +37,8 @@ export default function DispatchHistoryPage() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [processingImport, setProcessingImport] = useState(false);
   const [importSummary, setImportSummary] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [deleting, setDeleting] = useState(false);
   const fileRef = useRef(null);
 
   const dateParams = period === "today"
@@ -128,6 +130,45 @@ export default function DispatchHistoryPage() {
     }
   };
 
+  const toggleSelected = (id) => {
+    setSelectedIds((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+  };
+
+  const deleteSelected = async () => {
+    if (!selectedIds.length || deleting) return;
+    if (!window.confirm(`Delete ${selectedIds.length} selected FG transaction(s)? This cannot be undone.`)) return;
+    setDeleting(true);
+    try {
+      const result = await deleteFGIMSTransactions({ ids: selectedIds });
+      toast.success(result.detail || "Selected entries deleted.");
+      setSelectedIds([]);
+      setPage(1);
+      await load(true);
+    } catch (err) {
+      toast.error(errorMessage(err), { duration: 8000 });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const deleteAll = async () => {
+    if (!admin || deleting) return;
+    if (!window.confirm("WARNING: Delete ALL FG transactions (Dispatch, IN and OUT) from the database? This action cannot be undone.")) return;
+    if (!window.confirm("Final confirmation: permanently delete every FG transaction?")) return;
+    setDeleting(true);
+    try {
+      const result = await deleteFGIMSTransactions({ all: true });
+      toast.success(result.detail || "All FG transactions deleted.");
+      setSelectedIds([]);
+      setPage(1);
+      await load(true);
+    } catch (err) {
+      toast.error(errorMessage(err), { duration: 8000 });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const downloadTemplate = async () => {
     try { await downloadLegacyDispatchTemplate(); }
     catch (err) { toast.error(errorMessage(err)); }
@@ -154,6 +195,7 @@ export default function DispatchHistoryPage() {
           {admin && <>
             <button className={btnSecondary} onClick={downloadTemplate}><Download size={14} /> Download Template</button>
             <button className={btnSecondary} onClick={exportData}><Download size={14} /> Export Data</button>
+            <button className="inline-flex items-center gap-1.5 rounded border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50" onClick={deleteAll} disabled={deleting || uploading}><Trash2 size={14}/>{deleting ? "Deleting…" : "Delete All FG Data"}</button>
             <button className={btnSecondary} disabled={uploading} onClick={() => fileRef.current?.click()}>
               <Upload size={14} /> {uploading ? "Importing…" : "Import Excel"}
             </button>
@@ -164,6 +206,11 @@ export default function DispatchHistoryPage() {
           </button>
         </div>
       </div>
+
+      {selectedIds.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-100 bg-rose-50 px-3 py-2">
+        <span className="text-xs font-semibold text-rose-800">{selectedIds.length} entr(y/ies) selected</span>
+        <button className="inline-flex items-center gap-1.5 rounded border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50" onClick={deleteSelected} disabled={deleting}><Trash2 size={13}/>{deleting ? "Deleting…" : "Delete Selected"}</button>
+      </div>}
 
       <Panel title="Date Filter">
         <div className="flex flex-wrap items-end gap-2">
@@ -227,6 +274,7 @@ export default function DispatchHistoryPage() {
             <table className="w-full min-w-[900px] text-xs">
               <thead>
                 <tr className="border-b text-left text-slate-500">
+                  <th className="p-2"><input type="checkbox" aria-label="Select deletable rows on this page" checked={rows.filter(canEditRow).length > 0 && rows.filter(canEditRow).every((r) => selectedIds.includes(r.id))} onChange={(e) => setSelectedIds(e.target.checked ? [...new Set([...selectedIds, ...rows.filter(canEditRow).map((r) => r.id)])] : selectedIds.filter((id) => !rows.some((r) => r.id === id)))} /></th>
                   <th className="p-2">Date</th>
                   <th className="p-2">Type</th>
                   <th className="p-2">Product</th>
@@ -239,6 +287,7 @@ export default function DispatchHistoryPage() {
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id} className="border-b border-slate-100 hover:bg-slate-50/70">
+                    <td className="p-2"><input type="checkbox" aria-label={`Select transaction ${row.id}`} disabled={!canEditRow(row)} checked={selectedIds.includes(row.id)} onChange={() => toggleSelected(row.id)} /></td>
                     <td className="p-2 whitespace-nowrap">{row.transaction_date}</td>
                     <td className="p-2 font-bold">{row.kind}</td>
                     <td className="p-2">{row.product_name}</td>
@@ -254,7 +303,7 @@ export default function DispatchHistoryPage() {
                     </td>
                   </tr>
                 ))}
-                {!rows.length && <tr><td className="p-5 text-center text-slate-400" colSpan={7}>No transactions found.</td></tr>}
+                {!rows.length && <tr><td className="p-5 text-center text-slate-400" colSpan={8}>No transactions found.</td></tr>}
               </tbody>
             </table>
           </div>
