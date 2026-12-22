@@ -178,84 +178,86 @@ export default function ProductUsageReportPage() {
     : [];
 
   return (
-    <div className="min-h-screen bg-slate-50/60 pb-20 md:pb-8">
+    <div className="min-h-screen bg-slate-50/70 pb-20 md:pb-8">
       <MobilePageHeader title="Check Product Use" />
 
-      <div className="mx-auto  px-4 py-6 md:px-7 md:py-7">
+      <div className="mx-auto px-4 py-5 md:px-7 md:py-7">
         {/* ======================================================
-            HEADER
+            HEADER + SEARCH BAR
         ====================================================== */}
 
-        <h2 className="mb-3.5 flex items-center gap-2 text-lg font-semibold text-blue-700 md:text-xl">
-          <FaBoxOpen className="text-blue-600" />
-          Product Details
-        </h2>
-
-        {/* ======================================================
-            SEARCH
-        ====================================================== */}
-
-        <div ref={searchContainerRef} className="relative mb-5 w-full md:w-96">
-          <label
-            htmlFor="product-search-input"
-            className="mb-1 block text-xs font-semibold text-gray-700 md:text-sm"
-          >
-            Search Product
-          </label>
-
-          <div className="relative">
-            <FaSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 md:text-sm" />
-
-            <input
-              id="product-search-input"
-              type="text"
-              autoComplete="off"
-              value={searchTerm}
-              onChange={handleSearchChange}
-              onKeyDown={handleKeyDown}
-              onFocus={() => {
-                if (searchTerm.trim()) {
-                  setShowDropdown(true);
-                }
-              }}
-              placeholder="Type product name..."
-              className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-8 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-            />
-
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-              >
-                <FaTimes className="text-xs" />
-              </button>
-            )}
+        <div className="mb-5 flex flex-col gap-3.5 border-b border-slate-200 pb-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-widest text-blue-700">
+              Stock &amp; Usage Audit
+            </div>
+            <h2 className="mt-0.5 flex items-center gap-2 text-lg font-bold text-slate-900 md:text-xl">
+              <FaBoxOpen className="text-blue-600" />
+              Product Details
+            </h2>
           </div>
 
-          {/* PRODUCT DROPDOWN */}
-          {showDropdown && filteredProducts.length > 0 && (
-            <div className="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-md">
-              {filteredProducts.map((product, index) => (
+          <div ref={searchContainerRef} className="relative w-full md:w-88">
+            <label
+              htmlFor="product-search-input"
+              className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600"
+            >
+              Search Product
+            </label>
+
+            <div className="relative">
+              <FaSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
+
+              <input
+                id="product-search-input"
+                type="text"
+                autoComplete="off"
+                value={searchTerm}
+                onChange={handleSearchChange}
+                onKeyDown={handleKeyDown}
+                onFocus={() => {
+                  if (searchTerm.trim()) {
+                    setShowDropdown(true);
+                  }
+                }}
+                placeholder="Type product name..."
+                className="w-full rounded-md border border-slate-300 bg-white py-1.5 pl-9 pr-8 text-sm font-medium text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              />
+
+              {searchTerm && (
                 <button
-                  key={product.product_id}
                   type="button"
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    handleSelectProduct(product);
-                  }}
-                  className={`block w-full cursor-pointer px-3 py-2 text-left text-sm transition ${
-                    highlightIndex === index
-                      ? "bg-blue-100 text-blue-800"
-                      : "text-gray-700 hover:bg-gray-100"
-                  }`}
+                  onClick={handleClearSearch}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                 >
-                  {product.product_name}
+                  <FaTimes className="text-xs" />
                 </button>
-              ))}
+              )}
             </div>
-          )}
+
+            {showDropdown && filteredProducts.length > 0 && (
+              <div className="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-slate-200 bg-white shadow-md">
+                {filteredProducts.map((product, index) => (
+                  <button
+                    key={product.product_id}
+                    type="button"
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      handleSelectProduct(product);
+                    }}
+                    className={`block w-full cursor-pointer px-3 py-2 text-center text-xs font-medium transition md:text-sm ${
+                      highlightIndex === index
+                        ? "bg-blue-50 text-blue-800"
+                        : "text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {product.product_name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* ======================================================
@@ -263,13 +265,13 @@ export default function ProductUsageReportPage() {
         ====================================================== */}
 
         {loading && (
-          <div className="mt-4 space-y-4">
-            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-4">
-              <div className="h-16 animate-pulse rounded-lg border border-gray-200 bg-white" />
-              <div className="h-16 animate-pulse rounded-lg border border-gray-200 bg-white" />
-              <div className="col-span-2 h-14 animate-pulse rounded-lg border border-gray-200 bg-white md:col-span-1 md:h-16" />
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-2.5 md:gap-3.5">
+              <div className="h-16 animate-pulse rounded-md border border-slate-200 bg-white" />
+              <div className="h-16 animate-pulse rounded-md border border-slate-200 bg-white" />
+              <div className="h-16 animate-pulse rounded-md border border-slate-200 bg-white" />
             </div>
-            <div className="h-32 animate-pulse rounded-lg border border-gray-200 bg-white" />
+            <div className="h-36 animate-pulse rounded-md border border-slate-200 bg-white" />
           </div>
         )}
 
@@ -278,9 +280,9 @@ export default function ProductUsageReportPage() {
         ====================================================== */}
 
         {!loading && error && (
-          <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-600">
+          <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
             {error}
-          </p>
+          </div>
         )}
 
         {/* ======================================================
@@ -288,35 +290,41 @@ export default function ProductUsageReportPage() {
         ====================================================== */}
 
         {report && !loading && (
-          <div className="mt-5 space-y-6 md:mt-7 md:space-y-8">
-            {/* PRODUCT SUMMARY (Mobile: 2-col + Product strip | Desktop: 3-col) */}
-            <div className="grid grid-cols-2 gap-2.5 text-sm text-gray-700 md:grid-cols-3 md:gap-4">
-              <div className="rounded-lg border border-green-200 bg-green-50 px-3.5 py-2.5 md:px-4 md:py-3.5">
-                <p className="text-xs text-green-700">Actual Stock</p>
-                <p className="mt-0.5 text-base font-bold tabular-nums text-green-700 md:text-lg">
-                  {report.live_stock}
-                </p>
+          <div className="space-y-5 md:space-y-6">
+            {/* COMPACT REGISTER KPI STRIP */}
+            <div className="grid grid-cols-3 gap-2 md:gap-3.5">
+              <div className="rounded-md border border-slate-200 bg-white px-3 py-2.5 md:px-4">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 md:text-[11px]">
+                  Actual Stock
+                </div>
+                <div className="mt-0.5 text-sm font-extrabold tabular-nums text-emerald-700 md:text-lg">
+                  {formatNumber(report.live_stock)}
+                </div>
               </div>
 
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 md:px-4 md:py-3.5">
-                <p className="text-xs text-red-700">Virtual Stock</p>
-                <p className="mt-0.5 text-base font-bold tabular-nums text-red-700 md:text-lg">
-                  {report.virtual_stock}
-                </p>
+              <div className="rounded-md border border-slate-200 bg-white px-3 py-2.5 md:px-4">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 md:text-[11px]">
+                  Virtual Stock
+                </div>
+                <div className="mt-0.5 text-sm font-extrabold tabular-nums text-rose-700 md:text-lg">
+                  {formatNumber(report.virtual_stock)}
+                </div>
               </div>
 
-              <div className="col-span-2 flex items-center justify-between rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 md:col-span-1 md:block md:px-4 md:py-3.5">
-                <p className="text-xs text-blue-700">Product</p>
-                <p
-                  className="truncate font-bold text-blue-700 md:mt-0.5 md:text-lg"
+              <div className="rounded-md border border-slate-200 bg-white px-3 py-2.5 md:px-4">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 md:text-[11px]">
+                  Product
+                </div>
+                <div
+                  className="mt-0.5 truncate text-sm font-extrabold text-blue-700 md:text-lg"
                   title={report.product_name}
                 >
-                  {report.product_name}
-                </p>
+                  {report.product_name ?? "-"}
+                </div>
               </div>
             </div>
 
-            {/* ALL PENDING ORDERS */}
+            {/* PENDING ORDERS */}
             <PendingOrdersSection data={pendingOrders} />
 
             {/* LATEST 10 CRM HISTORY */}
@@ -329,95 +337,82 @@ export default function ProductUsageReportPage() {
 }
 
 // ================================================================
-// PENDING ORDERS (Desktop: fg_ims table | Mobile: compact table + sub-row)
+// PENDING ORDERS
 // ================================================================
 
 function PendingOrdersSection({ data = [] }) {
   return (
-    <section>
-      <h2 className="mb-2.5 flex items-center gap-2 text-base font-semibold text-blue-700 md:text-lg">
-        <FaHistory className="text-blue-600" />
-        Pending Orders
-      </h2>
+    <section className="overflow-hidden rounded-md border border-slate-200 bg-white">
+      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3.5 py-2.5 md:px-4">
+        <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-800">
+          <FaHistory className="text-blue-600" />
+          Pending orders
+        </h3>
+        <span className="text-xs font-semibold tabular-nums text-slate-500">
+          {data.length} {data.length === 1 ? "record" : "records"}
+        </span>
+      </div>
 
       {!data.length ? (
-        <p className="rounded-lg border border-gray-200 bg-white px-4 py-5 text-center text-sm text-gray-500">
-          No records found.
+        <p className="px-4 py-6 text-center text-xs text-slate-500 md:text-sm">
+          No pending orders found.
         </p>
       ) : (
         <>
-          {/* MOBILE */}
-          <div className="overflow-hidden rounded-lg border border-gray-200 bg-white text-xs md:hidden">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="bg-gray-100 text-gray-700">
-                  <th className="border-b px-2.5 py-1.5 text-left font-medium">
-                    Order ID
-                  </th>
-                  <th className="border-b px-2.5 py-1.5 text-left font-medium">
-                    Party
-                  </th>
-                  <th className="border-b px-2.5 py-1.5 text-right font-medium">
-                    Qty
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {data.map((item, index) => (
-                  <FragmentRow key={`${item.order_id || "pending"}-${index}`}>
-                    <tr>
-                      <td className="px-2.5 py-1.5 font-medium text-gray-800">
-                        {item.order_id ?? "-"}
-                      </td>
-                      <td className="px-2.5 py-1.5 text-gray-700">
-                        {item.party ?? "-"}
-                      </td>
-                      <td className="px-2.5 py-1.5 text-right font-semibold tabular-nums text-gray-800">
-                        {item.quantity ?? "-"}
-                      </td>
-                    </tr>
-                    <tr className="bg-gray-50/70 text-[11px] text-gray-500">
-                      <td colSpan={3} className="px-2.5 py-1">
-                        Date: {formatDate(item.order_date)}
-                      </td>
-                    </tr>
-                  </FragmentRow>
-                ))}
-              </tbody>
-            </table>
+          {/* MOBILE: CLEAN REGISTER LIST */}
+          <div className="divide-y divide-slate-200/80 text-xs md:hidden">
+            {data.map((item, index) => (
+              <div
+                key={`${item.order_id || "pending"}-${index}`}
+                className="space-y-0.5 px-3.5 py-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <code className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-800">
+                    {item.order_id ?? "-"}
+                  </code>
+                  <span className="font-extrabold tabular-nums text-blue-700">
+                    {formatNumber(item.quantity)}
+                  </span>
+                </div>
+                <div className="font-medium text-slate-800">
+                  {item.party ?? "-"}
+                </div>
+                <div className="text-[11px] tabular-nums text-slate-500">
+                  {formatDate(item.order_date)}
+                </div>
+              </div>
+            ))}
           </div>
 
-          {/* DESKTOP */}
-          <div className="hidden overflow-x-auto rounded-lg border border-gray-200 bg-white md:block">
-            <table className="w-full border-collapse text-sm">
+          {/* DESKTOP: BORDERED REGISTER TABLE */}
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full table-fixed border-collapse text-xs">
               <thead>
-                <tr className="bg-gray-100 text-gray-700">
-                  {["Order ID", "Party", "Qty", "Date"].map((header) => (
-                    <th
-                      key={header}
-                      className="whitespace-nowrap border-b px-3 py-2 text-center font-medium"
-                    >
-                      {header}
-                    </th>
-                  ))}
+                <tr className="divide-x divide-slate-200/80 border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
+                  <th className="w-40 px-3.5 py-2 text-center">Order No.</th>
+                  <th className="px-3.5 py-2 text-center">Party</th>
+                  <th className="w-24 px-3.5 py-2 text-center">Qty</th>
+                  <th className="w-48 px-3.5 py-2 text-center">Date</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
+              <tbody className="divide-y divide-slate-200/80">
                 {data.map((item, index) => (
                   <tr
                     key={`${item.order_id || "pending"}-${index}`}
-                    className="transition hover:bg-gray-50"
+                    className="divide-x divide-slate-200/80 transition hover:bg-slate-50"
                   >
-                    <td className="whitespace-nowrap px-3 py-2 text-center">
-                      {item.order_id ?? "-"}
+                    <td className="whitespace-nowrap px-3.5 py-2 text-center">
+                      <code className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-800">
+                        {item.order_id ?? "-"}
+                      </code>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-center">
+                    <td className="truncate px-3.5 py-2 text-center font-medium text-slate-800">
                       {item.party ?? "-"}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-center tabular-nums">
-                      {item.quantity ?? "-"}
+                    <td className="whitespace-nowrap px-3.5 py-2 text-center font-extrabold tabular-nums text-blue-700">
+                      {formatNumber(item.quantity)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-center tabular-nums">
+                    <td className="whitespace-nowrap px-3.5 py-2 text-center tabular-nums text-slate-600">
                       {formatDate(item.order_date)}
                     </td>
                   </tr>
@@ -432,119 +427,123 @@ function PendingOrdersSection({ data = [] }) {
 }
 
 // ================================================================
-// CRM HISTORY (Desktop: fg_ims table | Mobile: compact table + sub-row)
+// CRM HISTORY
 // ================================================================
 
 function CrmHistorySection({ data = [] }) {
   return (
-    <section>
-      <h2 className="mb-2.5 flex items-center gap-2 text-base font-semibold text-blue-700 md:text-lg">
-        <FaHistory className="text-blue-600" />
-        Latest 10 CRM Verification History
-      </h2>
+    <section className="overflow-hidden rounded-md border border-slate-200 bg-white">
+      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3.5 py-2.5 md:px-4">
+        <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-800">
+          <FaHistory className="text-blue-600" />
+          Latest 10 CRM verification history
+        </h3>
+        <span className="text-xs font-semibold tabular-nums text-slate-500">
+          {data.length} {data.length === 1 ? "record" : "records"}
+        </span>
+      </div>
 
       {!data.length ? (
-        <p className="rounded-lg border border-gray-200 bg-white px-4 py-5 text-center text-sm text-gray-500">
-          No records found.
+        <p className="px-4 py-6 text-center text-xs text-slate-500 md:text-sm">
+          No CRM verification history found.
         </p>
       ) : (
         <>
-          {/* MOBILE */}
-          <div className="overflow-hidden rounded-lg border border-gray-200 bg-white text-xs md:hidden">
-            <table className="w-full border-collapse">
+          {/* MOBILE: CLEAN REGISTER LIST */}
+          <div className="divide-y divide-slate-200/80 text-xs md:hidden">
+            {data.map((item, index) => {
+              const isApproved = String(item.crm_status || "")
+                .toUpperCase()
+                .includes("APPROV");
+
+              return (
+                <div
+                  key={`${item.order_id || "crm"}-${index}`}
+                  className="space-y-0.5 px-3.5 py-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <code className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-800">
+                      {item.order_id ?? "-"}
+                    </code>
+                    <span
+                      className={`text-[11px] font-bold ${
+                        isApproved ? "text-emerald-700" : "text-slate-700"
+                      }`}
+                    >
+                      {item.crm_status ?? "-"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-700">
+                    <span>
+                      Qty:{" "}
+                      <b className="font-extrabold tabular-nums text-blue-700">
+                        {formatNumber(item.approved_qty)}
+                      </b>{" "}
+                      · Rej: <b>{item.is_rejected ? "Yes" : "No"}</b>
+                    </span>
+                    <span className="truncate font-medium text-slate-700">
+                      {item.verified_by || "-"}
+                    </span>
+                  </div>
+                  <div className="text-[11px] tabular-nums text-slate-500">
+                    {formatDate(item.verified_at)}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* DESKTOP: BORDERED REGISTER TABLE */}
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full table-fixed border-collapse text-xs">
               <thead>
-                <tr className="bg-gray-100 text-gray-700">
-                  <th className="border-b px-2 py-1.5 text-left font-medium">
-                    Order ID
-                  </th>
-                  <th className="border-b px-2 py-1.5 text-center font-medium">
-                    Status
-                  </th>
-                  <th className="border-b px-2 py-1.5 text-right font-medium">
-                    Qty
-                  </th>
-                  <th className="border-b px-2 py-1.5 text-center font-medium">
-                    Rej
-                  </th>
+                <tr className="divide-x divide-slate-200/80 border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
+                  <th className="w-40 px-3.5 py-2 text-center">Order No.</th>
+                  <th className="w-32 px-3.5 py-2 text-center">Status</th>
+                  <th className="w-32 px-3.5 py-2 text-center">Approved Qty</th>
+                  <th className="w-24 px-3.5 py-2 text-center">Rejected</th>
+                  <th className="w-40 px-3.5 py-2 text-center">Verified By</th>
+                  <th className="w-48 px-3.5 py-2 text-center">Verified At</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
-                {data.map((item, index) => (
-                  <FragmentRow key={`${item.order_id || "crm"}-${index}`}>
-                    <tr>
-                      <td className="px-2 py-1.5 font-medium text-gray-800">
-                        {item.order_id ?? "-"}
+              <tbody className="divide-y divide-slate-200/80">
+                {data.map((item, index) => {
+                  const isApproved = String(item.crm_status || "")
+                    .toUpperCase()
+                    .includes("APPROV");
+
+                  return (
+                    <tr
+                      key={`${item.order_id || "crm"}-${index}`}
+                      className="divide-x divide-slate-200/80 transition hover:bg-slate-50"
+                    >
+                      <td className="whitespace-nowrap px-3.5 py-2 text-center">
+                        <code className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-800">
+                          {item.order_id ?? "-"}
+                        </code>
                       </td>
-                      <td className="px-2 py-1.5 text-center text-gray-700">
+                      <td
+                        className={`whitespace-nowrap px-3.5 py-2 text-center font-semibold ${
+                          isApproved ? "text-emerald-700" : "text-slate-700"
+                        }`}
+                      >
                         {item.crm_status ?? "-"}
                       </td>
-                      <td className="px-2 py-1.5 text-right tabular-nums text-gray-800">
-                        {item.approved_qty ?? "-"}
+                      <td className="whitespace-nowrap px-3.5 py-2 text-center font-extrabold tabular-nums text-blue-700">
+                        {formatNumber(item.approved_qty)}
                       </td>
-                      <td className="px-2 py-1.5 text-center text-gray-700">
+                      <td className="whitespace-nowrap px-3.5 py-2 text-center text-slate-600">
                         {item.is_rejected ? "Yes" : "No"}
                       </td>
-                    </tr>
-                    <tr className="bg-gray-50/70 text-[11px] text-gray-500">
-                      <td colSpan={4} className="px-2 py-1">
-                        By: {item.verified_by || "-"} ·{" "}
+                      <td className="truncate px-3.5 py-2 text-center text-slate-700">
+                        {item.verified_by ?? "-"}
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-2 text-center tabular-nums text-slate-600">
                         {formatDate(item.verified_at)}
                       </td>
                     </tr>
-                  </FragmentRow>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* DESKTOP */}
-          <div className="hidden overflow-x-auto rounded-lg border border-gray-200 bg-white md:block">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="bg-gray-100 text-gray-700">
-                  {[
-                    "Order ID",
-                    "Status",
-                    "Approved Qty",
-                    "Rejected",
-                    "Verified By",
-                    "Verified At",
-                  ].map((header) => (
-                    <th
-                      key={header}
-                      className="whitespace-nowrap border-b px-3 py-2 text-center font-medium"
-                    >
-                      {header}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {data.map((item, index) => (
-                  <tr
-                    key={`${item.order_id || "crm"}-${index}`}
-                    className="transition hover:bg-gray-50"
-                  >
-                    <td className="whitespace-nowrap px-3 py-2 text-center">
-                      {item.order_id ?? "-"}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-center">
-                      {item.crm_status ?? "-"}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-center tabular-nums">
-                      {item.approved_qty ?? "-"}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-center">
-                      {item.is_rejected ? "Yes" : "No"}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-center">
-                      {item.verified_by ?? "-"}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-center tabular-nums">
-                      {formatDate(item.verified_at)}
-                    </td>
-                  </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -558,8 +557,17 @@ function CrmHistorySection({ data = [] }) {
 // HELPERS
 // ================================================================
 
-function FragmentRow({ children }) {
-  return <>{children}</>;
+function formatNumber(value) {
+  if (value === null || value === undefined || value === "") {
+    return "-";
+  }
+
+  const num = Number(value);
+  if (Number.isNaN(num)) {
+    return String(value);
+  }
+
+  return num.toLocaleString("en-IN");
 }
 
 function formatDate(value) {
@@ -573,5 +581,5 @@ function formatDate(value) {
     return "-";
   }
 
-  return date.toLocaleString();
+  return date.toLocaleString("en-IN");
 }
