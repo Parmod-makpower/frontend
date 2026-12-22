@@ -110,7 +110,6 @@ export default function App() {
 
 
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/product-usage" element={<ProductUsageReportPage />} />
         <Route path="" element={<HomeRedirector />} />
         <Route path="/" element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
 
@@ -132,6 +131,7 @@ export default function App() {
           <Route path="/gst" element={<GSTPage />} />
           <Route path="/new-launching" element={<NewLaunchingPage />} />
           <Route path="/remarks" element={<HROrderListPage />} />
+           <Route path="/product-usage" element={<ProductUsageReportPage />} />
 
           <Route path="/all/orders-history" element={<CRMVerifiedHistoryPage />} />
           <Route path="/orders-tracking" element={<TrackingOrdersPage />} />

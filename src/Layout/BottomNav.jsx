@@ -96,6 +96,7 @@ export default function BottomNav() {
     ],
     RW: [
       { path: "/documents/upload", icon: <FaCamera />, label: "Camera" },
+      { path: "/product-usage", icon: <FaBox />, label: "Camera" },
       { path: "/documents/list", icon: <FaPhotoFilm />, label: "Galary" },
     ],
     ADMIN: [

@@ -30,6 +30,7 @@ import {
   FaTools,
   FaBookOpen,
   FaImage,
+  FaBox,
 } from "react-icons/fa";
 
 import {
@@ -763,22 +764,27 @@ export default function Navbar({
           icon: <FaHome />,
           end: true,
         },
+         {
+          label: "Schemes",
+          path: "/user-schemes",
+          icon: <FaGift />,
+        },
         {
           label: "Galary",
           path: "/documents/list",
           icon: <FaImage />,
         },
         {
+          label: "Galary",
+          path: "/product-usage",
+          icon: <FaBox />,
+        },
+        {
           label: "Categories",
           path: "/all-categories",
           icon: <FaList />,
         },
-         {
-          label: "Schemes",
-          path: "/user-schemes",
-          icon: <FaGift />,
-        },
-      
+              
       )}
 
      if (user?.role === "DIS") {
