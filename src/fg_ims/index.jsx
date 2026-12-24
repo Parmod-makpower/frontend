@@ -8,7 +8,6 @@ import DispatchPage from "./pages/DispatchPage";
 import DispatchHistoryPage from "./pages/DispatchHistoryPage";
 import ReportsPage from "./pages/ReportsPage";
 import SamplingPage from "./pages/SamplingPage";
-import TimelinePage from "./pages/TimelinePage";
 import SettingsPage from "./pages/SettingsPage";
 
 const queryClient = new QueryClient({
@@ -24,7 +23,6 @@ export default function FGIMSDashboard() {
           <Route path="dispatch" element={<DispatchPage/>}/>
           <Route path="dispatch-history" element={<DispatchHistoryPage/>}/>
           <Route path="ledger" element={<InOutPage/>}/>
-          <Route path="timeline" element={<TimelinePage/>}/>
           <Route path="reports" element={<ReportsPage/>}/>
           <Route path="sampling" element={<SamplingPage/>}/>
           <Route path="settings" element={<SettingsPage/>}/>

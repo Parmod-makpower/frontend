@@ -25,6 +25,7 @@ export default function DispatchHistoryPage() {
   const { user } = useAuth();
   const admin = roleOf(user) === "ADMIN" || !!user?.is_superuser;
   const crm = roleOf(user) === "CRM";
+  const crmDispatchManager = crm && ["CRM0001", "CRM0004"].includes(String(user?.user_id || "").toUpperCase());
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -67,7 +68,7 @@ export default function DispatchHistoryPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const canEditRow = (row) => admin || (
+  const canEditRow = (row) => admin || crmDispatchManager || (
     crm && (
       row.kind === "DISPATCH"
         ? true

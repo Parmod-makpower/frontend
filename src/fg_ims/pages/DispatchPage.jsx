@@ -71,6 +71,11 @@ const readDispatchDraft = (key) => {
 export default function DispatchPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const userId = String(user?.user_id || "").trim().toUpperCase();
+  const userRole = String(user?.role || user?.user_type || "").toUpperCase();
+  const isAdminOrCrm = userRole === "ADMIN" || userRole === "CRM" || !!user?.is_superuser;
+  const fixedLocation = userId === "DIS0001" ? "Delhi" : userId === "DIS0002" ? "Mumbai" : "";
+  const locationOptions = isAdminOrCrm ? ["Delhi", "Mumbai"] : (fixedLocation ? [fixedLocation] : []);
   const storageKey = `fgims-dispatch-draft:${user?.id || user?.user_id || user?.username || "current"}`;
   const initialDraft = useMemo(() => readDispatchDraft(storageKey), [storageKey]);
   const stockMap = {};
@@ -80,7 +85,7 @@ export default function DispatchPage() {
   const [selectedOrder, setSelectedOrder] = useState(initialDraft?.selectedOrder || null);
   const [showOptions, setShowOptions] = useState(false);
   const [activeOptionIndex, setActiveOptionIndex] = useState(0);
-  const [selectedLocation, setSelectedLocation] = useState(initialDraft?.selectedLocation || "Delhi");
+  const [selectedLocation, setSelectedLocation] = useState(fixedLocation || initialDraft?.selectedLocation || "Delhi");
   const [date, setDate] = useState(initialDraft?.date || todayISO());
   const [remarks, setRemarks] = useState(initialDraft?.remarks || "");
   const [qty, setQty] = useState(initialDraft?.qty || {});
@@ -145,6 +150,12 @@ export default function DispatchPage() {
   }, [storageKey, selectedOrderId, selectedOrder, selectedLocation, date, remarks, qty]);
 
   useEffect(() => {
+    if (fixedLocation && selectedLocation !== fixedLocation) {
+      setSelectedLocation(fixedLocation);
+    }
+  }, [fixedLocation, selectedLocation]);
+
+  useEffect(() => {
     if (orderListError) toast.error(errorMessage(orderListError));
   }, [orderListError]);
   useEffect(() => {
@@ -176,7 +187,7 @@ export default function DispatchPage() {
       setSelectedOrderId(id);
       setQty({});
       setRemarks("");
-      setSelectedLocation("Delhi");
+      setSelectedLocation(fixedLocation || "Delhi");
     }
     setOrderNo(row.order_number || "");
     setShowOptions(false);
@@ -726,7 +737,7 @@ export default function DispatchPage() {
                   <option value="">Select Location</option>
                   {(selectedOrder?.location_options?.length
                     ? selectedOrder.location_options
-                    : ["Delhi", "Mumbai"]
+                    : locationOptions
                   ).map((location) => (
                     <option key={location} value={location}>
                       {location}

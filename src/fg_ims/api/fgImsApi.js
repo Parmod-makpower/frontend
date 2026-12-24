@@ -5,7 +5,6 @@ const ROOT = "fg-ims/";
 
 export const FGIMS_ENDPOINTS = {
   pending: `${ROOT}orders/pending-dispatch/`,
-  timeline: `${ROOT}orders/timeline/`,
   refreshBalances: `${ROOT}settings/refresh-balances/`,
   dispatches: `${ROOT}dispatches/`,
   createDispatch: `${ROOT}dispatches/create/`,

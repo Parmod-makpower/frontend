@@ -24,7 +24,6 @@ export default function FGIMSShell() {
             <NavLink to="/fg-ims/dispatch" className={linkClass}>Dispatch</NavLink>
             <NavLink to="/fg-ims/dispatch-history" className={linkClass}>Dispatch Register</NavLink>
             <NavLink to="/fg-ims/ledger" className={linkClass}>IN / OUT</NavLink>
-            <NavLink to="/fg-ims/timeline" className={linkClass}>Timeline</NavLink>
             <NavLink to="/fg-ims/sampling" className={linkClass}>Sampling</NavLink>
             {admin && <NavLink to="/fg-ims/settings" className={linkClass}>Settings</NavLink>}
           </nav>
@@ -33,10 +32,7 @@ export default function FGIMSShell() {
       <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-4 sm:px-5 sm:py-5">
         <Outlet />
       </main>
-      <footer className="flex h-9 items-center justify-between border-t border-slate-200 bg-white px-4 text-[10px] text-slate-400 sm:px-5">
-        <span className="font-extrabold tracking-widest text-slate-500">MAKPOWER FG IMS</span>
-        <span>Dispatch &amp; IN / OUT Control</span>
-      </footer>
+     
     </div>
   );
 }

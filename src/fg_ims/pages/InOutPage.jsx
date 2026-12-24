@@ -649,6 +649,7 @@ import React, {
   useState,
 } from "react";
 import { useCachedProducts } from "../../hooks/useCachedProducts";
+import { useAuth } from "../../context/AuthContext";
 import {
   Plus,
   Eraser,
@@ -827,9 +828,19 @@ function SheetProductCell({
 }
 
 export default function InOutPage() {
+  const { user } = useAuth();
   const { data: allProducts = [] } = useCachedProducts();
+  const userId = String(user?.user_id || "").trim().toUpperCase();
+  const userRole = String(user?.role || user?.user_type || "").toUpperCase();
+  const canSelectOut = !["DIS0001", "PUR0001"].includes(userId) ||
+    userRole === "ADMIN" || userRole === "CRM" || !!user?.is_superuser;
   const initialDraft = useMemo(() => readInOutDraft(), []);
-  const [direction, setDirection] = useState(initialDraft?.direction || "IN");
+  const [direction, setDirection] = useState(
+    !canSelectOut ? "IN" : (initialDraft?.direction || "IN")
+  );
+  useEffect(() => {
+    if (!canSelectOut && direction !== "IN") setDirection("IN");
+  }, [canSelectOut, direction]);
   const [date, setDate] = useState(initialDraft?.date || todayISO());
   const [received, setReceived] = useState(initialDraft?.received || "");
   const [receivedSearch, setReceivedSearch] = useState(initialDraft?.received || "");
@@ -1302,9 +1313,11 @@ if (key === "Tab" || key === "Enter") {
               <button type="button" onClick={() => setDirection("IN")} className={`flex h-7 items-center gap-1.5 px-3 text-[11px] font-extrabold ${direction === "IN" ? "bg-emerald-700 text-white" : "text-slate-600 hover:bg-slate-50"}`}>
                 <ArrowDownToLine size={13} /> Stock IN
               </button>
-              <button type="button" onClick={() => setDirection("OUT")} className={`flex h-7 items-center gap-1.5 px-3 text-[11px] font-extrabold ${direction === "OUT" ? "bg-rose-700 text-white" : "text-slate-600 hover:bg-slate-50"}`}>
-                <ArrowUpFromLine size={13} /> Stock OUT
-              </button>
+              {canSelectOut && (
+                <button type="button" onClick={() => setDirection("OUT")} className={`flex h-7 items-center gap-1.5 px-3 text-[11px] font-extrabold ${direction === "OUT" ? "bg-rose-700 text-white" : "text-slate-600 hover:bg-slate-50"}`}>
+                  <ArrowUpFromLine size={13} /> Stock OUT
+                </button>
+              )}
             </div>
           </div>
           <div className="grid gap-3 p-3 sm:grid-cols-1">
