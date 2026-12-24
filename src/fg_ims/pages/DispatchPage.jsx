@@ -1,17 +1,15 @@
-
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../context/AuthContext";
 import {
-  Search,
   Truck,
   RefreshCw,
   ChevronDown,
-  X,
   CheckCircle2,
   AlertTriangle,
   ShieldCheck,
   MapPin,
+  Search,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -26,10 +24,8 @@ import {
   dateLabel,
 } from "../components/fgimsUtils";
 import {
-  PageTitle,
   Spinner,
   ErrorState,
-  btnSecondary,
 } from "../components/FGIMSUI";
 
 const CRM_PREFIX = {
@@ -300,9 +296,7 @@ export default function DispatchPage() {
 
   const dispatch = async () => {
     if (!selectedOrder) {
-      toast.error(
-        "Select a pending CRM verified order first"
-      );
+      toast.error("Select a pending CRM verified order first");
       return;
     }
 
@@ -319,16 +313,12 @@ export default function DispatchPage() {
     const items = (selectedOrder.items || [])
       .map((item) => ({
         crm_order_item_id: item.crm_order_item_id,
-        quantity: Number(
-          qty[item.crm_order_item_id] ?? 0
-        ),
+        quantity: Number(qty[item.crm_order_item_id] ?? 0),
       }))
       .filter((item) => item.quantity > 0);
 
     if (!items.length) {
-      toast.error(
-        "Enter quantity for at least one item"
-      );
+      toast.error("Enter quantity for at least one item");
       return;
     }
 
@@ -348,9 +338,7 @@ export default function DispatchPage() {
           `Dispatch saved, but Main FG sheet sync failed: ${saved.sheet_sync_error}`
         );
       } else {
-        toast.success(
-          "Dispatch saved and Main FG sheet sync completed"
-        );
+        toast.success("Dispatch saved and Main FG sheet sync completed");
       }
 
       localStorage.removeItem(storageKey);
@@ -370,31 +358,32 @@ export default function DispatchPage() {
   };
 
   return (
-    <>
-     
-
+    <div className="space-y-3 p-2.5 sm:p-0 pb-20">
       {orderListError && (
-        <div className="mb-4">
-          <ErrorState error={errorMessage(orderListError)} onRetry={() => refetchOrderIds()} />
-        </div>
+        <ErrorState
+          error={errorMessage(orderListError)}
+          onRetry={() => refetchOrderIds()}
+        />
       )}
 
       {loading ? (
-        <div className="rounded border border-slate-200 bg-white p-6">
+        <div className="rounded border border-slate-300 bg-white p-6">
           <Spinner label="Loading order numbers..." />
         </div>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_370px]">
-          {/* LEFT: Order Sheet */}
-
-          <section className="overflow-hidden rounded border border-slate-300 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 bg-slate-100 px-3.5 py-2">
-              <div className="flex items-center gap-3">
-                <h2 className="text-sm font-extrabold tracking-tight text-slate-900">
-                  Order Sheet
+        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_360px]">
+          {/* LEFT: ORDER SHEET */}
+          <section className="overflow-hidden rounded border border-slate-300 bg-white">
+            {/* Toolbar Header */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-800">
+                  Dispatch Sheet
                 </h2>
 
-                <span className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-extrabold text-blue-700 tabular-nums">
+                <span className="hidden h-4 w-px bg-slate-300 sm:block" />
+
+                <span className="inline-flex h-6 items-center rounded border border-blue-200 bg-blue-50 px-2 text-[10px] font-bold text-blue-700 tabular-nums">
                   Sending: {fmt(totalSending)} / {fmt(totalPending)}
                 </span>
               </div>
@@ -404,12 +393,9 @@ export default function DispatchPage() {
                   <button
                     type="button"
                     onClick={fillAllPending}
-                    className={btnSecondary}
+                    className="inline-flex h-7 items-center gap-1.5 rounded border border-emerald-300 bg-emerald-50 px-2.5 text-[10px] font-semibold text-emerald-700 transition hover:bg-emerald-600 hover:text-white cursor-pointer"
                   >
-                    <CheckCircle2
-                      size={12}
-                      className="text-emerald-600"
-                    />
+                    <CheckCircle2 size={12} />
                     Fill All Pending
                   </button>
 
@@ -417,7 +403,7 @@ export default function DispatchPage() {
                     <button
                       type="button"
                       onClick={() => setQty({})}
-                      className={btnSecondary}
+                      className="inline-flex h-7 items-center rounded border border-slate-300 bg-white px-2.5 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-100 cursor-pointer"
                     >
                       Clear Qty
                     </button>
@@ -426,92 +412,73 @@ export default function DispatchPage() {
               )}
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Table Area */}
+            <div className="max-h-[68vh] overflow-auto">
               <table className="w-full min-w-[680px] border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-300 bg-cyan-50 text-left text-[11px] font-extrabold uppercase tracking-wider text-slate-800">
-                    <th className="w-12 border-r border-slate-300 px-2.5 py-2.5 text-center">
-                      Sno.
+                <thead className="sticky top-0 z-10 bg-slate-100 text-[10px] uppercase tracking-wide text-slate-600 shadow-sm">
+                  <tr className="text-center">
+                    <th className="w-12 border border-slate-300 px-2 py-2">
+                      S.No
                     </th>
-                    <th className="w-40 border-r border-slate-300 px-3 text-center py-2.5">
+                    <th className="w-36 border border-slate-300 px-3 py-2">
                       Category
                     </th>
-                    <th className="border-r border-slate-300 px-3 py-2.5 text-center">
+                    <th className="min-w-[200px] border border-slate-300 px-3 py-2">
                       FG Name
                     </th>
-                    <th className="w-24 border-r border-slate-300 px-2.5 py-2.5 text-center">
+                    <th className="w-24 border border-slate-300 bg-amber-50 px-2 py-2 text-amber-900">
                       Pending
                     </th>
-                    <th className="w-32 border-r border-slate-300 bg-blue-50/90 px-2.5 py-2.5 text-center text-blue-900">
+                    <th className="w-28 border border-slate-300 bg-blue-50 px-2 py-2 text-blue-900">
                       Qty To Send
                     </th>
-                    <th className="w-24 border-r border-slate-300 bg-rose-50/80 px-2.5 py-2.5 text-center text-rose-900">
+                    <th className="w-24 border border-slate-300 bg-rose-50 px-2 py-2 text-rose-900">
                       Live Stock
                     </th>
-                    <th className="w-24 bg-rose-50/80 px-2.5 py-2.5 text-center text-rose-900">
+                    <th className="w-24 border border-slate-300 bg-slate-100 px-2 py-2">
                       Original
                     </th>
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-slate-200">
+                <tbody>
                   {selectedOrder ? (
                     (selectedOrder.items || []).map((item, idx) => {
-                      const val =
-                        qty[item.crm_order_item_id] ?? "";
-
+                      const val = qty[item.crm_order_item_id] ?? "";
                       const numVal = Number(val || 0);
-                      const pending = Number(
-                        item.pending_quantity || 0
-                      );
-
-                      const liveStock =
-                        stockMap[String(item.product_id)];
-
-                      const overPending =
-                        val !== "" && numVal > pending;
-
-                      const lowStock =
-                        liveStock !== undefined &&
-                        numVal > liveStock;
+                      const pending = Number(item.pending_quantity || 0);
+                      const liveStock = stockMap[String(item.product_id)];
+                      const overPending = val !== "" && numVal > pending;
+                      const lowStock = liveStock !== undefined && numVal > liveStock;
 
                       return (
                         <tr
                           key={item.crm_order_item_id}
-                          className={`transition-colors ${
+                          className={`text-center transition-colors ${
                             overPending
-                              ? "bg-rose-50/60"
+                              ? "bg-rose-50/70"
                               : numVal > 0
-                              ? "bg-emerald-50/30"
-                              : "hover:bg-slate-50"
+                                ? "bg-emerald-50/30"
+                                : "hover:bg-blue-50/40"
                           }`}
                         >
-                          <td className="border-r border-slate-200 px-2.5  text-center font-semibold text-slate-500 tabular-nums">
+                          <td className="border border-slate-300 bg-slate-50 px-2 py-1 font-semibold text-slate-600 tabular-nums">
                             {idx + 1}
                           </td>
 
-                          <td className="border-r border-slate-200 px-3 text-center text-[11px] font-medium text-slate-600">
-                            {item.category_name ||
-                              item.category ||
-                              "FG"}
+                          <td className="border border-slate-300 px-3 py-1 text-[11px] text-slate-600">
+                            {item.category_name || item.category || "FG"}
                           </td>
 
-                          <td className="border-r border-slate-200 px-3 text-center ">
-                            <b className="block font-semibold text-slate-900">
-                              {item.product_name}
-                            </b>
-
-                            {/* <span className="text-[10px] text-slate-400">
-                              SKU #{item.product_id} · Dispatched:{" "}
-                              {fmt(item.dispatched_quantity)}
-                            </span> */}
+                          <td className="border border-slate-300 px-3 py-1 font-medium text-slate-800">
+                            {item.product_name}
                           </td>
 
-                          <td className="border-r border-slate-200 px-2.5  text-center font-extrabold text-orange-700 tabular-nums">
+                          <td className="border border-slate-300 bg-amber-50/60 px-2 py-1 font-bold text-amber-800 tabular-nums">
                             {fmt(pending)}
                           </td>
 
-                          <td className="border-r border-slate-200 bg-blue-50/30 py-0.5 ">
+                          <td className="border border-slate-300 bg-blue-50/30 p-0.5">
                             <input
                               ref={(node) => { qtyInputRefs.current[idx] = node; }}
                               type="text"
@@ -519,7 +486,11 @@ export default function DispatchPage() {
                               pattern="[0-9]*"
                               value={val}
                               onKeyDown={(event) => {
-                                if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter") {
+                                if (
+                                  event.key === "ArrowDown" ||
+                                  event.key === "ArrowUp" ||
+                                  event.key === "Enter"
+                                ) {
                                   event.preventDefault();
                                   focusNextQty(idx, event.key === "ArrowUp" ? -1 : 1);
                                 }
@@ -527,32 +498,27 @@ export default function DispatchPage() {
                               onChange={(e) =>
                                 setQty((current) => ({
                                   ...current,
-                                  [item.crm_order_item_id]:
-                                    e.target.value.replace(/[^0-9]/g, ""),
+                                  [item.crm_order_item_id]: e.target.value.replace(/[^0-9]/g, ""),
                                 }))
                               }
                               placeholder="0"
-                              className={`h-6 w-full  text-center text-xs font-extrabold tabular-nums outline-none transition ${
+                              className={`h-7 w-full rounded border text-center text-xs font-bold tabular-nums outline-none transition ${
                                 overPending
-                                  ? "border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-500/20"
-                                  : "border-slate-300 bg-white text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-400"
+                                  ? "border-rose-500 bg-rose-50 text-rose-700 ring-1 ring-rose-300"
+                                  : "border-slate-300 bg-white text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                               }`}
                             />
                           </td>
 
                           <td
-                            className={`border-r border-slate-200 bg-rose-50/40 px-2.5 text-center font-bold tabular-nums ${
-                              lowStock
-                                ? "text-rose-700"
-                                : "text-slate-700"
+                            className={`border border-slate-300 bg-rose-50/40 px-2 py-1 font-semibold tabular-nums ${
+                              lowStock ? "text-rose-700" : "text-slate-600"
                             }`}
                           >
-                            {liveStock !== undefined
-                              ? fmt(liveStock)
-                              : "—"}
+                            {liveStock !== undefined ? fmt(liveStock) : "—"}
                           </td>
 
-                          <td className="bg-rose-50/40 px-2.5 text-center font-medium text-slate-600 tabular-nums">
+                          <td className="border border-slate-300 px-2 py-1 font-medium text-slate-600 tabular-nums">
                             {fmt(item.order_quantity)}
                           </td>
                         </tr>
@@ -560,90 +526,97 @@ export default function DispatchPage() {
                     })
                   ) : (
                     Array.from({ length: 8 }).map((_, idx) => (
-                      <tr key={idx} className="h-9 bg-white">
-                        <td className="border-r border-slate-200 px-2.5 text-center text-[11px] text-slate-300">
+                      <tr key={idx} className="h-8 bg-white text-center">
+                        <td className="border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] text-slate-300">
                           {idx + 1}
                         </td>
-                        <td className="border-r border-slate-200 px-3 text-slate-300">
+                        <td className="border border-slate-300 px-3 py-1 text-slate-300">
                           —
                         </td>
-                        <td className="border-r border-slate-200 px-3 text-slate-300">
+                        <td className="border border-slate-300 px-3 py-1 text-left text-[11px] text-slate-400">
                           {idx === 0
                             ? "Select an Order No. from the right panel to load items..."
                             : ""}
                         </td>
-                        <td className="border-r border-slate-200 px-2.5" />
-                        <td className="border-r border-slate-200 bg-blue-50/20 px-2.5" />
-                        <td className="border-r border-slate-200 bg-rose-50/30 px-2.5" />
-                        <td className="bg-rose-50/30 px-2.5" />
+                        <td className="border border-slate-300 bg-amber-50/20 px-2 py-1" />
+                        <td className="border border-slate-300 bg-blue-50/20 px-2 py-1" />
+                        <td className="border border-slate-300 bg-rose-50/20 px-2 py-1" />
+                        <td className="border border-slate-300 px-2 py-1" />
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
             </div>
+
+            {/* Table Footer */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-2 text-[10px] text-slate-500">
+              <span>Tip: Use ↑ ↓ or Enter to move quickly between qty rows</span>
+              <span className="font-semibold text-slate-800 tabular-nums">
+                {(selectedOrder?.items || []).length} items · Sending {fmt(totalSending)}
+              </span>
+            </div>
           </section>
 
-          {/* RIGHT: Order Control Panel */}
-
-          <aside className="space-y-3 rounded border border-slate-300 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.05)] lg:sticky lg:top-26">
-            <div className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 px-3 py-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+          {/* RIGHT: ORDER CONTROL PANEL */}
+          <aside className="space-y-3 rounded border border-slate-300 bg-white p-3 lg:sticky lg:top-20">
+            {/* Status Bar */}
+            <div className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 px-2.5 py-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 Status
               </span>
 
               <span
-                className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-extrabold ${
+                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold ${
                   validationState.tone === "success"
-                    ? "bg-emerald-600 text-white"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                     : validationState.tone === "danger"
-                    ? "bg-rose-600 text-white"
-                    : validationState.tone === "warning"
-                    ? "bg-amber-500 text-white"
-                    : "bg-slate-200 text-slate-700"
+                      ? "border-rose-200 bg-rose-50 text-rose-700"
+                      : validationState.tone === "warning"
+                        ? "border-amber-200 bg-amber-50 text-amber-700"
+                        : "border-slate-200 bg-white text-slate-600"
                 }`}
               >
                 {validationState.tone === "success" ? (
-                  <ShieldCheck size={13} />
+                  <ShieldCheck size={12} />
                 ) : validationState.tone === "danger" ? (
-                  <AlertTriangle size={13} />
+                  <AlertTriangle size={12} />
                 ) : null}
-
                 {validationState.status}
               </span>
             </div>
 
-            <p className="text-[11px] font-medium text-slate-500">
-              {validationState.message}
-            </p>
+           
 
+            {/* Form Fields */}
             <div className="divide-y divide-slate-200 rounded border border-slate-300">
               {/* Order Search */}
-
               <div
-                className="grid grid-cols-[112px_1fr] items-center"
+                className="grid grid-cols-[105px_1fr] items-center"
                 ref={dropdownRef}
               >
-                <div className="flex h-full items-center border-r border-slate-300 bg-emerald-500/15 px-2.5 py-2 text-[11px] font-extrabold text-emerald-950">
+                <div className="flex h-full items-center border-r border-slate-300 bg-slate-100 px-2.5 py-2 text-[11px] font-bold text-slate-700">
                   Order No.
                 </div>
 
-                <div className="relative px-2.5">
-                  <div className="flex h-9 items-center gap-1 ">
-                  
-
+                <div className="relative bg-white px-2">
+                  <div className="flex h-9 items-center gap-2">
+                    <Search size={13} className="shrink-0 text-slate-400" />
                     <input
                       ref={orderInputRef}
                       value={orderNo}
-                      onFocus={() => { setShowOptions(true); setActiveOptionIndex(0); }}
+                      onFocus={() => {
+                        setShowOptions(true);
+                        setActiveOptionIndex(0);
+                      }}
                       onKeyDown={handleOrderSearchKeyDown}
                       onChange={(e) => {
                         setOrderNo(e.target.value);
                         setActiveOptionIndex(0);
                         setShowOptions(true);
                       }}
-                      placeholder="Search order number only..."
-                      className=" flex-1 bg-transparent text-xs font-bold text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-400"
+                      placeholder="Search order no..."
+                      className="min-w-0 flex-1 bg-transparent text-xs font-bold text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-400"
                       autoComplete="off"
                     />
 
@@ -652,21 +625,15 @@ export default function DispatchPage() {
                       title="Refresh order numbers"
                       onClick={() => refetchOrderIds()}
                       disabled={refreshingOrders}
-                      className="text-slate-500 hover:text-blue-700 disabled:opacity-50 cursor-pointer"
+                      className="shrink-0 rounded p-0.5 text-slate-400 transition hover:bg-slate-100 hover:text-blue-700 disabled:opacity-50 cursor-pointer"
                     >
                       <RefreshCw size={13} className={refreshingOrders ? "animate-spin" : ""} />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowOptions((value) => !value)}
-                      className="text-slate-500 hover:text-slate-800"
-                    >
-                      <ChevronDown size={14} />
-                    </button>
+                   
                   </div>
 
                   {showOptions && (
-                    <div className="absolute right-0 z-40 mt-1 max-h-72 w-72 overflow-y-auto rounded border border-slate-300 bg-white shadow-xl sm:w-57">
+                    <div className="absolute left-0 right-0 z-40 mt-1 max-h-64 overflow-y-auto rounded border border-slate-300 bg-white shadow-xl">
                       {filteredOrders.length ? (
                         filteredOrders.map((order, optionIndex) => (
                           <button
@@ -676,14 +643,18 @@ export default function DispatchPage() {
                             aria-selected={optionIndex === activeOptionIndex}
                             onMouseEnter={() => setActiveOptionIndex(optionIndex)}
                             onClick={() => selectOrder(order)}
-                            className={`flex w-full items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-left last:border-0 ${optionIndex === activeOptionIndex ? "bg-blue-50" : "hover:bg-blue-50"}`}
+                            className={`flex w-full items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-left last:border-0 ${
+                              optionIndex === activeOptionIndex
+                                ? "bg-blue-50"
+                                : "hover:bg-slate-50"
+                            }`}
                           >
-                            <div className="min-w-0">
-                              <b className="text-xs font-extrabold text-slate-900">
-                                {order.order_number}
-                              </b>
-                            </div>
-                            <span className="shrink-0 text-[10px] text-slate-400">Select</span>
+                            <b className="truncate text-xs font-bold text-slate-800">
+                              {order.order_number}
+                            </b>
+                            <span className="shrink-0 text-[10px] text-slate-400">
+                              Select
+                            </span>
                           </button>
                         ))
                       ) : (
@@ -698,74 +669,64 @@ export default function DispatchPage() {
                 </div>
               </div>
 
-              {orderDetailLoading && <div className="px-3 py-2 text-[11px] font-semibold text-blue-700">Loading order...</div>}
+              {orderDetailLoading && (
+                <div className="bg-blue-50/50 px-3 py-1.5 text-[11px] font-semibold text-blue-700">
+                  Loading order...
+                </div>
+              )}
 
               {/* Order Date */}
-
-              <div className="grid grid-cols-[112px_1fr] items-center">
-                <div className="flex h-full items-center border-r border-slate-300 bg-emerald-500/15 px-2.5 py-2 text-[11px] font-extrabold text-emerald-950">
+              <div className="grid grid-cols-[105px_1fr] items-center">
+                <div className="flex h-full items-center border-r border-slate-300 bg-slate-100 px-2.5 py-2 text-[11px] font-bold text-slate-700">
                   Order Date
                 </div>
-
                 <div className="bg-slate-50/70 px-2.5 py-2 text-xs font-semibold text-slate-700">
-                  {selectedOrder
-                    ? dateLabel(selectedOrder.verified_at)
-                    : "—"}
+                  {selectedOrder ? dateLabel(selectedOrder.verified_at) : "—"}
                 </div>
               </div>
 
               {/* Dispatch Date */}
-
-              <div className="grid grid-cols-[112px_1fr] items-center">
-                <div className="flex h-full items-center border-r border-slate-300 bg-emerald-500/15 px-2.5 py-2 text-[11px] font-extrabold text-emerald-950">
+              <div className="grid grid-cols-[105px_1fr] items-center">
+                <div className="flex h-full items-center border-r border-slate-300 bg-slate-100 px-2.5 py-2 text-[11px] font-bold text-slate-700">
                   Dispatch Date
                 </div>
-
                 <input
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="h-9 w-full bg-blue-50/40 px-2.5 text-xs font-semibold text-slate-800 outline-none"
+                  className="h-9 w-full bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none focus:bg-blue-50/30"
                 />
               </div>
 
               {/* Party Name */}
-
-              <div className="grid grid-cols-[112px_1fr] items-center">
-                <div className="flex h-full items-center border-r border-slate-300 bg-emerald-500/15 px-2.5 py-2 text-[11px] font-extrabold text-emerald-950">
+              <div className="grid grid-cols-[105px_1fr] items-center">
+                <div className="flex h-full items-center border-r border-slate-300 bg-slate-100 px-2.5 py-2 text-[11px] font-bold text-slate-700">
                   Party Name
                 </div>
-
                 <div
-                  className="truncate bg-blue-50/40 px-2.5 py-2 text-xs font-bold text-slate-900"
+                  className="truncate bg-white px-2.5 py-2 text-xs font-bold text-slate-900"
                   title={selectedOrder?.party_name}
                 >
                   {selectedOrder?.party_name || "—"}
                 </div>
               </div>
 
-              {/* Dispatch Location */}
-
-              <div className="grid grid-cols-[112px_1fr] items-center">
-                <div className="flex h-full items-center gap-1 border-r border-slate-300 bg-emerald-500/15 px-2.5 py-2 text-[11px] font-extrabold text-emerald-950">
-                  <MapPin size={12} />
+              {/* Location */}
+              <div className="grid grid-cols-[105px_1fr] items-center">
+                <div className="flex h-full items-center gap-1 border-r border-slate-300 bg-slate-100 px-2.5 py-2 text-[11px] font-bold text-slate-700">
+                  <MapPin size={12} className="text-slate-500" />
                   Location
                 </div>
-
                 <select
                   value={selectedLocation}
-                  onChange={(e) =>
-                    setSelectedLocation(e.target.value)
-                  }
-                  className="h-9 w-full bg-blue-50/40 px-2.5 text-xs font-semibold text-slate-800 outline-none"
+                  onChange={(e) => setSelectedLocation(e.target.value)}
+                  className="h-9 w-full bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none disabled:bg-slate-50 disabled:text-slate-400"
                   disabled={!selectedOrder}
                 >
                   <option value="">Select Location</option>
-
-                  {(
-                    selectedOrder?.location_options?.length
-                      ? selectedOrder.location_options
-                      : ["Delhi", "Mumbai"]
+                  {(selectedOrder?.location_options?.length
+                    ? selectedOrder.location_options
+                    : ["Delhi", "Mumbai"]
                   ).map((location) => (
                     <option key={location} value={location}>
                       {location}
@@ -776,9 +737,8 @@ export default function DispatchPage() {
             </div>
 
             {/* Remarks */}
-
-            <div className="overflow-hidden rounded border-2 border-orange-500/80">
-              <div className="border-b border-orange-300 bg-orange-50 px-3 py-1.5 text-center text-xs font-extrabold italic text-orange-950">
+            <div className="overflow-hidden rounded border border-slate-300">
+              <div className="border-b border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-600">
                 Remarks By CRM
               </div>
 
@@ -788,12 +748,11 @@ export default function DispatchPage() {
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 placeholder="Enter dispatch remarks, transport or challan details..."
-                className="w-full resize-none bg-white p-2.5 text-xs text-slate-800 outline-none placeholder:text-slate-400"
+                className="w-full resize-none bg-white p-2.5 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:bg-blue-50/20"
               />
             </div>
 
-            {/* Submit */}
-
+            {/* Submit Button */}
             <button
               type="button"
               onClick={dispatch}
@@ -804,16 +763,14 @@ export default function DispatchPage() {
                 !selectedLocation ||
                 validationState.tone === "danger"
               }
-              className="flex h-10 w-full items-center justify-center gap-2 rounded bg-rose-600 px-4 text-sm font-extrabold tracking-wide text-white shadow-sm transition hover:bg-rose-700 active:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-9 w-full items-center justify-center gap-2 rounded bg-blue-600 px-4 text-xs font-bold tracking-wide text-white shadow-sm transition hover:bg-blue-700 active:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 cursor-pointer"
             >
-              <Truck size={16} />
-              {saving
-                ? "Submitting Dispatch..."
-                : "Submit Dispatch"}
+              <Truck size={15} />
+              {saving ? "Submitting Dispatch..." : "Submit Dispatch"}
             </button>
           </aside>
         </div>
       )}
-    </>
+    </div>
   );
 }

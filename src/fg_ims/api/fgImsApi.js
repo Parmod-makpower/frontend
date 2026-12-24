@@ -24,8 +24,12 @@ export const FGIMS_ENDPOINTS = {
   importTemplate: `${ROOT}transactions/import-template/`,
 };
 
-// GET API cache: 30 minutes
+// Default GET cache: 30 minutes. Received From / Location options change rarely.
 const GET_CACHE_TTL = 30 * 60 * 1000;
+const GET_CACHE_TTL_BY_KEY = {
+  receivedFrom: 3 * 60 * 60 * 1000,
+};
+const getCacheTTL = (key) => GET_CACHE_TTL_BY_KEY[key] ?? GET_CACHE_TTL;
 
 const cache = new Map();
 
@@ -78,7 +82,7 @@ export const getFGIMS = async (key, params = {}, options = {}) => {
     .then((r) => {
       cache.set(cacheKey, {
         data: r.data,
-        expires: Date.now() + GET_CACHE_TTL,
+        expires: Date.now() + getCacheTTL(key),
       });
 
       // Keep cache size limited
@@ -95,7 +99,7 @@ export const getFGIMS = async (key, params = {}, options = {}) => {
 
   cache.set(cacheKey, {
     promise,
-    expires: now + GET_CACHE_TTL,
+    expires: now + getCacheTTL(key),
   });
 
   return promise;
