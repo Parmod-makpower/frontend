@@ -3,7 +3,7 @@ import React, { useEffect } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./index.css";
-import useSessionGuard from "./hooks/useSessionGuard";
+// import useSessionGuard from "./hooks/useSessionGuard";
 
 import {
   QueryClient,
@@ -75,7 +75,7 @@ persistQueryClient({
 function Root() {
   const { user } = useAuth();
 
-  useSessionGuard(user);
+  // useSessionGuard(user);
 
   useEffect(() => {
     const preloadData = async () => {

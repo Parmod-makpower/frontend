@@ -54,6 +54,8 @@ export default function CRMOrderDetailPage() {
   const [selectedCity, setSelectedCity] =
     useState("Delhi");
 
+  const [schemeApplicable, setSchemeApplicable] = useState(true);
+
   const [manualAvailabilityMap, setManualAvailabilityMap] =
     useState({});
 
@@ -131,19 +133,18 @@ export default function CRMOrderDetailPage() {
 
   const ssItems = editedItems || [];
 
-  const eligibleSchemes = schemes
-    .filter((s) => !s.in_box)
-    .map((scheme) => ({
-      ...scheme,
-      multiplier:
-        getSchemeMultiplier(
+ const eligibleSchemes = schemeApplicable
+  ? schemes
+      .filter((s) => !s.in_box)
+      .map((scheme) => ({
+        ...scheme,
+        multiplier: getSchemeMultiplier(
           scheme,
           ssItems
         ),
-    }))
-    .filter(
-      (s) => s.multiplier > 0
-    );
+      }))
+      .filter((s) => s.multiplier > 0)
+  : [];
 
   const mergedRewards =
     mergeRewards(eligibleSchemes);
@@ -664,21 +665,34 @@ export default function CRMOrderDetailPage() {
 
     setLoadingApprove(true);
 
-    const payload = {
-      status: "APPROVED",
-      dispatch_location:
-        selectedCity,
+    // const payload = {
+    //   status: "APPROVED",
+    //   dispatch_location:
+    //     selectedCity,
 
-      items: editedItems.map(
-        (item) => ({
-          product: item.product,
-          quantity:
-            Number(
-              item.quantity
-            ) || 0,
-        })
-      ),
-    };
+    //   items: editedItems.map(
+    //     (item) => ({
+    //       product: item.product,
+    //       quantity:
+    //         Number(
+    //           item.quantity
+    //         ) || 0,
+    //     })
+    //   ),
+    // };
+
+    const payload = {
+  status: "APPROVED",
+
+  dispatch_location: selectedCity,
+
+  scheme_applicable: schemeApplicable,
+
+  items: editedItems.map((item) => ({
+    product: item.product,
+    quantity: Number(item.quantity) || 0,
+  })),
+};
 
     try {
       await verifyCRMOrder(
@@ -1029,31 +1043,37 @@ export default function CRMOrderDetailPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <OrderActionMenu
-            order={order}
-            notes={notes}
-            navigate={navigate}
-            holdCRMOrder={
-              holdCRMOrder
-            }
-            RejectCRMOrder={
-              RejectCRMOrder
-            }
-            manualAvailabilityMap={
-              manualAvailabilityMap
-            }
-            selectedCity={
-              selectedCity
-            }
-            allProducts={
-              allProducts
-            }
-            items={
-              editedItems
-            }
-          />
-        </div>
+       <div className="flex items-center gap-2">
+
+  {/* SCHEME APPLICABILITY */}
+  <div className="flex items-center gap-2  px-2 py-1.5">
+   
+
+    <select
+      id="scheme-applicable"
+      value={schemeApplicable ? "true" : "false"}
+      onChange={(e) =>
+        setSchemeApplicable(e.target.value === "true")
+      }
+      className="cursor-pointer rounded border border-gray-700 bg-white px-2 py-1 text-xs font-semibold outline-none focus:border-blue-500"
+    >
+      <option value="true">Scheme Applicable</option>
+      <option value="false">Not Applicable</option>
+    </select>
+  </div>
+
+  <OrderActionMenu
+    order={order}
+    notes={notes}
+    navigate={navigate}
+    holdCRMOrder={holdCRMOrder}
+    RejectCRMOrder={RejectCRMOrder}
+    manualAvailabilityMap={manualAvailabilityMap}
+    selectedCity={selectedCity}
+    allProducts={allProducts}
+    items={editedItems}
+  />
+</div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-5">

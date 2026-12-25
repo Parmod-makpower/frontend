@@ -109,11 +109,12 @@ export const useCachedProducts = () => {
   // ---------------------------------------------------
 
   const {
-    data: allProducts = [],
-    isLoading,
-    isFetching,
-    error,
-  } = useQuery({
+  data: allProducts = [],
+  isLoading,
+  isFetching,
+  error,
+  refetch,
+} = useQuery({
     queryKey: ["all-products"],
     queryFn: getAllProducts,
 
@@ -261,10 +262,11 @@ export const useCachedProducts = () => {
   // RETURN DATA
   // ===================================================
 
-  return {
-    data: mergedProducts,
-    isLoading,
-    isFetching,
-    error,
-  };
+ return {
+  data: mergedProducts,
+  isLoading,
+  isFetching,
+  error,
+  refetch,
+};
 };

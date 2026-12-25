@@ -2706,7 +2706,7 @@
 //                           autoComplete="off"
 //                           className="w-full bg-transparent text-xs text-slate-800 outline-none"
 //                         />
-                       
+
 //                       </div>
 
 //                       {productDropdownOpen &&
@@ -2780,9 +2780,9 @@
 //                     />
 //                   </td>
 
-                      
+
 //                   <td
-                    
+
 //                     className="border border-slate-300 bg-blue-50/50 p-1.5 text-center"
 //                   >
 //                     <button
@@ -3192,16 +3192,37 @@ export default function CRMVerifiedDetailsPage() {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
+
   const updateProductDropdownPosition = () => {
     const rect = addProductInputRef.current?.getBoundingClientRect();
-    if (rect) {
-      setProductDropdownPosition({
-        top: Math.max(8, rect.top - 8),
-        left: rect.left,
-        width: rect.width,
-      });
-    }
+    if (!rect) return;
+
+    const gap = 4;
+    const maxHeight = Math.min(280, window.innerHeight * 0.45);
+
+    const spaceBelow = window.innerHeight - rect.bottom - gap - 8;
+    const spaceAbove = rect.top - gap - 8;
+
+    // Prefer below whenever enough space is available.
+    // Otherwise open above if that side has more room.
+    const openBelow =
+      spaceBelow >= Math.min(180, maxHeight) ||
+      spaceBelow >= spaceAbove;
+
+    const availableHeight = Math.max(
+      100,
+      Math.min(maxHeight, openBelow ? spaceBelow : spaceAbove)
+    );
+
+    setProductDropdownPosition({
+      top: openBelow ? rect.bottom + gap : rect.top - gap,
+      left: rect.left,
+      width: rect.width,
+      maxHeight: availableHeight,
+      placement: openBelow ? "below" : "above",
+    });
   };
+
 
   useEffect(() => {
     if (!productDropdownOpen) return;
@@ -3540,7 +3561,7 @@ export default function CRMVerifiedDetailsPage() {
     } catch (err) {
       alert(
         err.response?.data?.error ||
-          "Failed to restore product."
+        "Failed to restore product."
       );
     } finally {
       setRestoringItemId(null);
@@ -3595,11 +3616,10 @@ export default function CRMVerifiedDetailsPage() {
                 key={loc}
                 type="button"
                 onClick={() => setDispatchLocation(loc)}
-                className={`flex-1 rounded border py-2 text-sm font-medium transition ${
-                  dispatchLocation === loc
-                    ? "border-blue-600 bg-blue-600 text-white"
-                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                }`}
+                className={`flex-1 rounded border py-2 text-sm font-medium transition ${dispatchLocation === loc
+                  ? "border-blue-600 bg-blue-600 text-white"
+                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
               >
                 {loc}
               </button>
@@ -3670,11 +3690,10 @@ export default function CRMVerifiedDetailsPage() {
               </div>
 
               <span
-                className={`inline-flex h-7 shrink-0 items-center rounded border px-2 text-[9px] font-semibold ${
-                  isPunched
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : "border-amber-200 bg-amber-50 text-amber-700"
-                }`}
+                className={`inline-flex h-7 shrink-0 items-center rounded border px-2 text-[9px] font-semibold ${isPunched
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : "border-amber-200 bg-amber-50 text-amber-700"
+                  }`}
               >
                 {isPunched ? "PUNCHED" : "NOT PUNCHED"}
               </span>
@@ -3710,34 +3729,34 @@ export default function CRMVerifiedDetailsPage() {
                   Dispatch PDF
                 </button>
               )}
- {isAdmin && (<>
-              <span className="hidden h-5 w-px bg-slate-200 sm:block" />
+              {isAdmin && (<>
+                <span className="hidden h-5 w-px bg-slate-200 sm:block" />
 
-             
-              <select
-                value={selectedOrderStatus}
-                onChange={(e) => setSelectedOrderStatus(e.target.value)}
-                disabled={statusSaving}
-                className="h-7 shrink-0 rounded border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 outline-none focus:border-blue-500"
-              >
-                <option value="APPROVED">Approved</option>
-                <option value="REJECTED">Rejected</option>
-                <option value="HOLD">Hold</option>
-              </select>
 
-             
-              <button
-                type="button"
-                onClick={handleUpdateOrderStatus}
-                disabled={
-                  statusSaving || selectedOrderStatus === order.status
-                }
-                className="inline-flex h-7 shrink-0 items-center rounded border border-slate-800 bg-slate-800 px-3 text-[10px] font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {statusSaving ? "Saving..." : "Update Status"}
-              </button>
-</>
- )}
+                <select
+                  value={selectedOrderStatus}
+                  onChange={(e) => setSelectedOrderStatus(e.target.value)}
+                  disabled={statusSaving}
+                  className="h-7 shrink-0 rounded border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 outline-none focus:border-blue-500"
+                >
+                  <option value="APPROVED">Approved</option>
+                  <option value="REJECTED">Rejected</option>
+                  <option value="HOLD">Hold</option>
+                </select>
+
+
+                <button
+                  type="button"
+                  onClick={handleUpdateOrderStatus}
+                  disabled={
+                    statusSaving || selectedOrderStatus === order.status
+                  }
+                  className="inline-flex h-7 shrink-0 items-center rounded border border-slate-800 bg-slate-800 px-3 text-[10px] font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {statusSaving ? "Saving..." : "Update Status"}
+                </button>
+              </>
+              )}
             </div>
           </div>
 
@@ -3773,9 +3792,9 @@ export default function CRMVerifiedDetailsPage() {
                   </th>
                   <th className="border border-slate-300 px-3 py-2">Delhi</th>
                   <th className="border border-slate-300 px-3 py-2">Mumbai</th>
-                   {canEdit ? (
-                  <th className="border border-slate-300 px-3 py-2">Delete</th>)
-                  :(<></>)}
+                  {canEdit ? (
+                    <th className="border border-slate-300 px-3 py-2">Delete</th>)
+                    : (<></>)}
                   {isAdmin && (
                     <th className="border border-slate-300 px-3 py-2">ID</th>
                   )}
@@ -3793,17 +3812,16 @@ export default function CRMVerifiedDetailsPage() {
                     ssStock > 0 || (ssStock <= 0 && stock > 0)
                       ? (qty * price).toFixed(1)
                       : "0.0";
-                 
+
 
                   return (
                     <tr
                       id={`verified-item-${r.id}`}
                       key={r.id ?? idx}
-                      className={`text-center transition-colors ${
-                        duplicateItemId === r.id
-                          ? "bg-red-100 outline outline-2 outline-red-400"
-                          : "hover:bg-blue-50/50"
-                      }`}
+                      className={`text-center transition-colors ${duplicateItemId === r.id
+                        ? "bg-red-100 outline outline-2 outline-red-400"
+                        : "hover:bg-blue-50/50"
+                        }`}
                     >
                       <td className="sticky left-0 z-10 border border-slate-300 bg-slate-50 px-2 py-1 font-semibold">
                         {idx + 1}
@@ -3815,11 +3833,10 @@ export default function CRMVerifiedDetailsPage() {
                         {r.product_name || "-"}
                       </td>
                       <td
-                        className={`border border-slate-300 px-2 py-0 font-semibold ${
-                          canEdit
-                            ? "cursor-pointer bg-amber-50 hover:bg-amber-100"
-                            : "bg-amber-50"
-                        }`}
+                        className={`border border-slate-300 px-2 py-0 font-semibold ${canEdit
+                          ? "cursor-pointer bg-amber-50 hover:bg-amber-100"
+                          : "bg-amber-50"
+                          }`}
                         onClick={() => canEdit && beginInlineQtyEdit(r)}
                         title={
                           canEdit
@@ -3876,17 +3893,17 @@ export default function CRMVerifiedDetailsPage() {
                       <td className="border border-slate-300 bg-purple-50 px-2 py-1">
                         {mumbaiStock}
                       </td>
-                        {canEdit ? (
-                      <td className="border border-slate-300 ">
+                      {canEdit ? (
+                        <td className="border border-slate-300 ">
                           <button
                             type="button"
                             onClick={() => handleDeleteItem(r.id)}
                             className="rounded border border-red-300 px-4 py-1 text-red-600 hover:bg-red-500 hover:text-white cursor-pointer"
                           >
-                            <FaTrashAlt/>
+                            <FaTrashAlt />
                           </button> </td>
-                        ) : (<></>)}
-                       
+                      ) : (<></>)}
+
                       {isAdmin && (
                         <td className="border border-slate-300 px-2 py-1">
                           {r.id}
@@ -3931,7 +3948,7 @@ export default function CRMVerifiedDetailsPage() {
                           autoComplete="off"
                           className="w-full bg-transparent text-xs text-slate-800 outline-none"
                         />
-                       
+
                       </div>
 
                       {productDropdownOpen &&
@@ -3939,13 +3956,19 @@ export default function CRMVerifiedDetailsPage() {
                         productDropdownPosition &&
                         createPortal(
                           <div
+
                             style={{
                               position: "fixed",
                               left: productDropdownPosition.left,
                               top: productDropdownPosition.top,
                               width: productDropdownPosition.width,
-                              transform: "translateY(-100%)",
+                              maxHeight: productDropdownPosition.maxHeight,
+                              transform:
+                                productDropdownPosition.placement === "above"
+                                  ? "translateY(-100%)"
+                                  : "none",
                             }}
+
                             className="z-[99999] max-h-[min(280px,45vh)] overflow-y-auto overscroll-contain rounded border border-slate-300 bg-white shadow-xl"
                           >
                             {filteredProducts.length ? (
@@ -3953,21 +3976,22 @@ export default function CRMVerifiedDetailsPage() {
                                 <button
                                   type="button"
                                   key={product.product_id}
-                                  onMouseDown={(e) => e.preventDefault()}
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                  }}
                                   onClick={() => handleSelectProduct(product)}
-                                  className={`flex min-h-10 w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-2 text-left ${
-                                    productHighlightIndex === index
-                                      ? "bg-blue-50"
-                                      : "hover:bg-slate-50"
-                                  }`}
+                                  className={`flex min-h-10 w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-2 text-left ${productHighlightIndex === index
+                                    ? "bg-blue-50"
+                                    : "hover:bg-slate-50"
+                                    }`}
                                 >
                                   <span className="min-w-0">
                                     <span className="block truncate text-xs font-semibold text-slate-800">
                                       {product.product_name}
                                     </span>
                                     <span className="block truncate text-[10px] text-slate-400">
-                                      {product.sale_names?.[0] ||
-                                        product.product_id}
+                                      {product.sale_names?.[0] }
                                     </span>
                                   </span>
                                   <span className="shrink-0 text-[10px] text-slate-500">
@@ -4005,9 +4029,9 @@ export default function CRMVerifiedDetailsPage() {
                     />
                   </td>
 
-                      
+
                   <td
-                    
+
                     className="border border-slate-300 bg-blue-50/50 p-1.5 text-center"
                   >
                     <button
@@ -4018,7 +4042,7 @@ export default function CRMVerifiedDetailsPage() {
                     >
                       {loading ? "Adding..." : "+ Add"}
                     </button>
-                  </td>              
+                  </td>
 
                   <td
                     colSpan={10}
@@ -4047,11 +4071,10 @@ export default function CRMVerifiedDetailsPage() {
             type="button"
             onClick={handleOrderPunch}
             disabled={isPunched || loading}
-            className={`rounded px-6 py-2 text-xs font-semibold shadow-sm transition ${
-              isPunched || loading
-                ? "cursor-not-allowed bg-slate-300 text-slate-500"
-                : "cursor-pointer bg-blue-600 text-white hover:bg-blue-700"
-            }`}
+            className={`rounded px-6 py-2 text-xs font-semibold shadow-sm transition ${isPunched || loading
+              ? "cursor-not-allowed bg-slate-300 text-slate-500"
+              : "cursor-pointer bg-blue-600 text-white hover:bg-blue-700"
+              }`}
           >
             {loading
               ? "Processing..."
@@ -4146,20 +4169,18 @@ export default function CRMVerifiedDetailsPage() {
             <button
               type="button"
               onClick={() => setRejectedPanelOpen((prev) => !prev)}
-              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold shadow-lg transition active:scale-95 cursor-pointer ${
-                rejectedPanelOpen
-                  ? "border-red-600 bg-red-600 text-white"
-                  : "border-red-200 bg-white text-red-700 hover:bg-red-50"
-              }`}
+              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold shadow-lg transition active:scale-95 cursor-pointer ${rejectedPanelOpen
+                ? "border-red-600 bg-red-600 text-white"
+                : "border-red-200 bg-white text-red-700 hover:bg-red-50"
+                }`}
             >
               <AlertCircle size={15} />
               <span>Rejected</span>
               <span
-                className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${
-                  rejectedPanelOpen
-                    ? "bg-white text-red-600"
-                    : "bg-red-600 text-white"
-                }`}
+                className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${rejectedPanelOpen
+                  ? "bg-white text-red-600"
+                  : "bg-red-600 text-white"
+                  }`}
               >
                 {rejectedItems.length}
               </span>

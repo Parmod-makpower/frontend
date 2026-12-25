@@ -59,6 +59,7 @@ const ASMAssignmentPage = lazy(() => import("./pages/CRM/ASMAssignmentPage"));
 const PriceManagementPage = lazy(() => import("./pages/ADMIN/PriceManagementPage"));
 const PriceHistoryPage = lazy(() => import("./pages/ADMIN/PriceHistoryPage"));
 const CRMNewOrderPage = lazy(() => import("./pages/CRM/CRMNewOrderPage"));
+const AllProductsPage = lazy(() => import("./pages/Products/AllProductsPage"));
 const OrderRecordsPage = lazy(() => import("./pages/OrderRecords/OrderRecordsPage"));
 const DocumentsModule = lazy(() => import("./documents"));
 const FGIMSDashboard = lazy(() => import("./fg_ims"));
@@ -132,6 +133,7 @@ export default function App() {
           <Route path="/new-launching" element={<NewLaunchingPage />} />
           <Route path="/remarks" element={<HROrderListPage />} />
            <Route path="/product-usage" element={<ProductUsageReportPage />} />
+           <Route path="/pr" element={<AllProductsPage />} />
 
           <Route path="/all/orders-history" element={<CRMVerifiedHistoryPage />} />
           <Route path="/orders-tracking" element={<TrackingOrdersPage />} />

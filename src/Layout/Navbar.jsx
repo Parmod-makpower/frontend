@@ -40,7 +40,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ActivityIcon,
-  ClipboardList,
+  RefreshCw,
   Boxes,
   History,
 } from "lucide-react";
@@ -141,9 +141,11 @@ export default function Navbar({
   ========================================================= */
 
   const {
-    data: allProductsRaw = [],
-    isLoading,
-  } = useCachedProducts();
+  data: allProductsRaw = [],
+  isLoading,
+  refetch: refetchProducts,
+  isFetching: isProductsFetching,
+} = useCachedProducts();
 
   const { data: schemes = [] } = useSchemes();
 
@@ -1654,6 +1656,56 @@ export default function Navbar({
           {/* =================================================
               CART
           ================================================= */}
+          {/* =================================================
+    REFRESH PRODUCTS
+================================================= */}
+
+<button
+  type="button"
+  onClick={() => refetchProducts()}
+  disabled={isProductsFetching}
+  title="Refresh Products"
+  aria-label="Refresh Products"
+  className="
+    group
+    flex
+    h-9
+    w-9
+    items-center
+    justify-center
+    rounded-full
+
+    border
+    border-red-100
+    bg-red-50
+    text-red-600
+
+    transition-all
+    duration-200
+
+    hover:border-red-200
+    hover:bg-white
+    hover:text-red-700
+    hover:shadow-sm
+    cursor-pointer
+    active:scale-90
+
+    
+  "
+>
+  <RefreshCw
+    size={15}
+    strokeWidth={2.2}
+    className={`
+      transition-transform
+      duration-300
+      ${isProductsFetching
+        ? "animate-spin"
+        : "group-hover:rotate-180"
+      }
+    `}
+  />
+</button>
 
           {(user?.role === "SS" ||
             user?.role === "DS") && (
