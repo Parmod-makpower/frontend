@@ -15,8 +15,8 @@ export default function FGIMSShell() {
   const admin = roleOf(user) === "ADMIN" || !!user?.is_superuser;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f4f6f9] text-slate-800 antialiased">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="flex flex-col bg-[#f4f6f9] text-slate-800 antialiased">
+      {/* <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5">
           <div className="text-xs font-extrabold tracking-widest text-slate-700">MAKPOWER FG IMS</div>
           <nav className="flex flex-wrap items-center gap-1">
@@ -28,8 +28,8 @@ export default function FGIMSShell() {
             {admin && <NavLink to="/fg-ims/settings" className={linkClass}>Settings</NavLink>}
           </nav>
         </div>
-      </header>
-      <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-4 sm:px-5 sm:py-5">
+      </header> */}
+      <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-4 sm:px-0 sm:py-0">
         <Outlet />
       </main>
      

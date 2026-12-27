@@ -1,5 +1,5 @@
 
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet } from "react-router-dom";
 import BottomNav from "./BottomNav";
 import Navbar from "./Navbar";
 import {  useState } from "react";
@@ -24,7 +24,7 @@ export default function DashboardLayout() {
           className={`min-h-screen pt-[64px] transition-all duration-200 ${
             sidebarCollapsed
               ? "ml-[72px]"
-              : "ml-[220px]"
+              : "ml-[195px]"
           }`}
         >
           <div className="min-h-[calc(100vh-64px)] p-4 lg:p-5 bg-gray-100">
