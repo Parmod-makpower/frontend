@@ -267,7 +267,7 @@ export default function OrderItemsInOutTable({ editedItems = [], allProducts = [
         <div className="flex items-center gap-2"><div className="flex h-6 w-6 items-center justify-center rounded bg-[#1769ff] text-white"><Clipboard size={13} /></div><div><div className="text-xs font-extrabold text-slate-900">Order Entry Sheet</div><div className="text-[10px] text-slate-600">InOut-style spreadsheet · Product and Quantity</div></div></div>
         <div className="flex items-center gap-1 text-[10px] text-slate-600"><Keyboard size={12} /> Copy / Paste · Backspace · Arrow keys</div>
       </div>
-      <div ref={gridRef} className="max-h-[57vh] w-full overflow-auto select-none">
+      <div ref={gridRef} className="max-h-[62vh] w-full overflow-auto select-none">
         <table className="w-full min-w-[600px] border-collapse text-[11.5px]">
           <thead className="sticky top-0 z-30 bg-[#e6ecf2]"><tr className="h-7 text-[10px] font-bold uppercase tracking-wide text-slate-700"><th className="sticky left-0 z-40 w-10 border border-[#94a3b8] bg-[#dde4ec] px-1.5 text-center">#</th><th className="border border-[#94a3b8] px-2.5 text-left">Product / Item Name</th><th className="w-28 border border-[#94a3b8] px-2 text-center">Quantity</th><th className="w-24 border border-[#94a3b8] px-2 text-center">Stock</th></tr></thead>
           <tbody>{rows.map((item, rowIndex) => {
