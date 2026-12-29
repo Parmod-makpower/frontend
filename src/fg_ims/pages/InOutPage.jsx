@@ -795,7 +795,7 @@ export default function InOutPage() {
             {/* FIXED-HEIGHT SCROLLABLE ROWS */}
             <div
               ref={gridRef}
-              className="max-h-[75vh] w-full overflow-auto select-none"
+              className="max-h-[63vh] w-full overflow-auto select-none"
             >
               <table className="w-full min-w-[640px] border-collapse text-[11.5px]">
                 <thead className="sticky top-0 z-30 bg-[#e6ecf2]">
@@ -1192,3 +1192,6 @@ export default function InOutPage() {
     </div>
   );
 }
+
+
+

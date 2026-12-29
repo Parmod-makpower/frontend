@@ -1784,7 +1784,7 @@ export default function DispatchPage() {
             </div>
 
             {/* Fixed-Height Scrollable Table Rows */}
-            <div className="max-h-[75vh] w-full overflow-auto select-none">
+            <div className="max-h-[72vh] w-full overflow-auto select-none">
               <table className="w-full min-w-[680px] border-collapse text-[11.5px]">
                 <thead className="sticky top-0 z-20 bg-[#e6ecf2] text-[10px] font-bold uppercase tracking-wide text-slate-700">
                   <tr className="h-7 text-center">

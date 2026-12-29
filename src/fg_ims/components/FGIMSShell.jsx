@@ -29,7 +29,7 @@ export default function FGIMSShell() {
           </nav>
         </div>
       </header> */}
-      <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-4 sm:px-0 sm:py-0">
+      <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-4 sm:p-0 sm:py-0">
         <Outlet />
       </main>
      
