@@ -13,7 +13,6 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { FaSave, FaUserPlus } from "react-icons/fa";
 import { useAuth } from "../../context/AuthContext";
 import MobilePageHeader from "../../components/MobilePageHeader";
-import BackButton from "../../Layout/BackButton";
 import { useQueryClient } from "@tanstack/react-query";
 import Select from "react-select";
 
@@ -493,9 +492,6 @@ const isOfficeRole = OFFICE_ROLES.includes(form.role);
 
         <div className="mb-3 flex min-h-[52px] items-center gap-2 border border-slate-400 rounded bg-white px-3 py-2">
 
-          <div className="hidden sm:block">
-            <BackButton fallback="/all-users/list" />
-          </div>
 
           <div className="hidden h-6 w-6 shrink-0 items-center justify-center bg-blue-50 text-blue-600 sm:flex">
             <FaUserPlus size={13} />

@@ -10,7 +10,6 @@ import {
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import MobilePageHeader from "../../components/MobilePageHeader";
-import BackButton from "../../Layout/BackButton";
 import { useAuth } from "../../context/AuthContext";
 
 import {
@@ -937,11 +936,8 @@ export default function AllUsersList() {
 
           <div className="flex flex-wrap items-center gap-3 px-3 py-1.5 sm:px-4">
 
-            <div className="hidden md:block">
-              <BackButton fallback="/" />
-            </div>
 
-            <div className="hidden h-6 w-px bg-slate-200 md:block" />
+           
 
             <div className="flex min-w-0 items-center gap-2">
 

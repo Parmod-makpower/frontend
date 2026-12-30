@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
-  FaArrowLeft,
   FaCheckCircle,
   FaClock,
   FaExternalLinkAlt,
@@ -337,36 +336,7 @@ export default function CRMVerifiedHistoryPage() {
       >
         <div className="flex min-h-[48px] flex-wrap items-center gap-2">
 
-          {/* BACK */}
-
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="
-              inline-flex
-              h-9
-              shrink-0
-              cursor-pointer
-              items-center
-              gap-1.5
-              rounded-lg
-              border
-              border-gray-400
-              bg-white
-              px-3
-              text-xs
-              font-semibold
-              
-              shadow-sm
-              transition
-              hover:bg-gray-100
-              active:scale-[0.98]
-            "
-          >
-            <FaArrowLeft className="text-[10px]" />
-            <span>Back</span>
-          </button>
-
+          
           {/* TITLE */}
 
           <div className="mr-auto flex min-w-0 items-center gap-2">

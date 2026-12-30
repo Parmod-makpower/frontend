@@ -12,11 +12,9 @@ import {
   FaCheckCircle,
   FaTimesCircle,
   FaGift,
-  FaPlaneDeparture,
 } from "react-icons/fa";
 import makpower_image from "../assets/images/makpower_image.webp";
 import MobilePageHeader from "../components/MobilePageHeader";
-import BackButton from "../Layout/BackButton";
 import OtherSchemePage from "./OtherSchemePage";
 
 export default function UserSchemesPage() {

@@ -26,7 +26,6 @@ import {
 
 import MobilePageHeader from "../components/MobilePageHeader";
 import ProductCard from "../components/ProductCard";
-import BackButton from "../Layout/BackButton";
 import exportSchemePricePDF from "../utils/exportSchemePricePDF";
 
 /* =========================================================
@@ -796,8 +795,6 @@ const products = useMemo(() => {
           "
         >
           <div className="flex items-center gap-3">
-            <BackButton fallback="/" />
-
             <div>
               <h1 className="text-sm font-bold text-slate-800">
                 International Rewards
@@ -1196,7 +1193,7 @@ const products = useMemo(() => {
                 />
 
                 <span>
-                  1 October 2026 – 31 December 2026
+                  1 October 2026 – 31 January 2027
                 </span>
               </div>
 

@@ -11,7 +11,6 @@ import {
   Filter,
   X,
   ChevronDown,
-  CalendarDays,
   AlertCircle,
   Users,
   Building2,
@@ -26,7 +25,6 @@ import {
 
 import { useHROrders } from "../../hooks/HR/useHROrders";
 import { updateOrderRemarks } from "../../api/hrOrders";
-import BackButton from "../../Layout/BackButton";
 
 /* =========================================================
    HELPERS
@@ -1092,12 +1090,6 @@ export default function HROrderListPage() {
 
         <div className="mb-3 overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
           <div className="flex min-h-[58px] flex-wrap items-center gap-3 px-3 py-2.5 sm:px-4">
-
-            <div className="hidden md:block">
-              <BackButton />
-            </div>
-
-            <div className="hidden h-7 w-px bg-slate-300 md:block" />
 
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-blue-200 bg-blue-50 text-blue-600">

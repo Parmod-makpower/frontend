@@ -9,7 +9,6 @@ import {
   FaBolt,
   FaUserMinus,
   FaPhone,
-  FaBuilding,
   FaCheckCircle,
   FaExclamationTriangle,
   FaTimes,
